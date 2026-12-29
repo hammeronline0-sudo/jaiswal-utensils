@@ -1211,9 +1211,10 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Server error. Please try again.' });
 });
 
-app.listen(config.port, '127.0.0.1', () => {
-  console.log(`Jaiswal Utensils running at http://127.0.0.1:${config.port}`);
-  console.log(`Admin panel: http://127.0.0.1:${config.port}/admin`);
+app.listen(config.port, config.host, () => {
+  const shownHost = config.host === '0.0.0.0' ? '127.0.0.1' : config.host;
+  console.log(`Jaiswal Utensils running at http://${shownHost}:${config.port}`);
+  console.log(`Admin panel: http://${shownHost}:${config.port}/admin`);
   if (!config.adminEmail || !config.adminPassword) console.log('Admin login via .env disabled: use the first-time setup screen at /admin.');
   if (!googleEnabled()) console.log('Google Sign-In disabled: set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.');
   if (!otpEnabled()) console.log('Mobile OTP disabled: set SMS_PROVIDER and provider keys.');

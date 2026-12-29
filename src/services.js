@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 
 export const config = {
   port: Number(process.env.PORT || 3000),
+  host: process.env.HOST || '127.0.0.1',
   publicUrl: (process.env.PUBLIC_URL || 'http://127.0.0.1:3000').replace(/\/$/, ''),
   codLimit: Number(process.env.COD_LIMIT ?? 1000),
   adminEmail: process.env.ADMIN_EMAIL || '',
