@@ -1,0 +1,208 @@
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var product = null;
+  var cfg = null;
+  var selectedVariantId = null;
+
+  function selectedVariant() {
+    return product.variants.filter(function (v) { return v.id === selectedVariantId; })[0] || product.variants[0];
+  }
+
+  function renderInfo() {
+    var p = product;
+    var v = selectedVariant();
+    var off = v.mrp > v.price ? Math.round(((v.mrp - v.price) / v.mrp) * 100) : 0;
+    var stockText = v.stock === null ? "" : v.stock > 0 ? v.stock + " left in stock" : "Out of stock";
+    $("crumb").textContent = p.name;
+    document.title = p.name + " | Jaiswal Utensils, Maharajganj";
+
+    var variantsHtml = "";
+    if (p.variants.length > 1) {
+      variantsHtml =
+        '<div class="field"><label>Size / option</label><div class="chips" style="justify-content:flex-start">' +
+        p.variants
+          .filter(function (x) { return x.active; })
+          .map(function (x) {
+            return '<button type="button" class="chip' + (x.id === selectedVariantId ? " active" : "") + '" data-variant="' + x.id + '"' + (x.in_stock ? "" : " disabled") + '>' + JU.escapeHtml(x.label) + " - " + JU.money(x.price) + "</button>";
+          })
+          .join("") +
+        "</div></div>";
+    }
+
+    $("info").innerHTML =
+      (p.category ? '<span class="tag">' + JU.escapeHtml(p.category.name) + '</span>' : "") +
+      '<h1>' + JU.escapeHtml(p.name) + '</h1>' +
+      (p.rating && p.rating.count ? '<p class="card-rating">★ ' + JU.escapeHtml(p.rating.average) + ' / 5 (' + p.rating.count + ' reviews)</p>' : '') +
+      '<p class="desc">' + JU.escapeHtml(p.description) + '</p>' +
+      (p.video_url ? '<div class="mt"><video controls style="width:100%;max-height:320px;border-radius:8px"><source src="' + JU.escapeHtml(p.video_url) + '"></video></div>' : '') +
+      (p.audio_url ? '<div class="mt"><audio controls style="width:100%"><source src="' + JU.escapeHtml(p.audio_url) + '"></audio></div>' : '') +
+      '<div class="price-row"><span class="price">' + JU.money(v.price) + '</span>' +
+      (v.mrp > v.price ? '<span class="mrp">' + JU.money(v.mrp) + '</span><span class="off-badge">' + off + '% OFF</span>' : "") +
+      "</div>" +
+      '<p class="price-note">' +
+      (v.mrp > v.price ? '<span class="save">You save ' + JU.money(v.mrp - v.price) + '.</span> ' : "") +
+      JU.escapeHtml(v.label) + ". Home delivery charge: " + JU.money(p.delivery_charge) + "." +
+      (stockText ? " <strong>" + JU.escapeHtml(stockText) + ".</strong>" : "") +
+      "</p>" +
+      variantsHtml +
+      '<div class="field" style="max-width:160px"><label for="qty">Quantity</label>' +
+      '<select id="qty"' + (v.in_stock ? "" : " disabled") + ">" +
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        .filter(function (n) { return v.stock === null || n <= v.stock; })
+        .map(function (n) { return '<option value="' + n + '">' + n + "</option>"; })
+        .join("") +
+      "</select></div>" +
+      '<div class="btn-row">' +
+      '<button class="btn" type="button" id="add-to-cart"' + (v.in_stock ? "" : " disabled") + ">" + (v.in_stock ? "Add to cart" : "Out of stock") + "</button>" +
+      '<button class="btn secondary" type="button" id="buy-now"' + (v.in_stock ? "" : " disabled") + '>Buy now</button>' +
+      "</div>" +
+      '<p class="trust">' +
+      (p.cod_allowed
+        ? "<strong>Cash on Delivery available</strong> when the order total is up to " + JU.money(cfg.codLimit) + "."
+        : "<strong>Online payment only.</strong> Cash on Delivery is not allowed for this product.") +
+      (cfg.online.razorpay || cfg.online.upiQr ? " Online payment is also available." : "") +
+      "</p>" +
+      '<p class="trust"><a class="link" href="tel:+919621574734">Call to order: +91 96215 74734</a></p>';
+
+    Array.prototype.forEach.call(document.querySelectorAll("[data-variant]"), function (btn) {
+      btn.addEventListener("click", function () {
+        selectedVariantId = Number(btn.getAttribute("data-variant"));
+        renderInfo();
+      });
+    });
+
+    var addBtn = $("add-to-cart");
+    if (addBtn) {
+      addBtn.addEventListener("click", function () { addToCart(false); });
+    }
+    var buyBtn = $("buy-now");
+    if (buyBtn) {
+      buyBtn.addEventListener("click", function () { addToCart(true); });
+    }
+  }
+
+  async function addToCart(goToCart) {
+    var v = selectedVariant();
+    var qty = Number($("qty").value || 1);
+    var btns = [$("add-to-cart"), $("buy-now")];
+    btns.forEach(function (b) { if (b) b.disabled = true; });
+    try {
+      await JU.api("/api/cart/items", { method: "POST", body: { variant_id: v.id, qty: qty, buy_now: goToCart } });
+      await JU.refreshHeader();
+      if (goToCart) location.href = "cart.html";
+      else {
+        var btn = $("add-to-cart");
+        if (btn) {
+          btn.textContent = "Added to cart";
+          setTimeout(function () { btn.textContent = "Add to cart"; btn.disabled = false; }, 1400);
+        }
+        if ($("buy-now")) $("buy-now").disabled = false;
+      }
+    } catch (err) {
+      alert(err.message);
+      btns.forEach(function (b) { if (b) b.disabled = false; });
+    }
+  }
+
+  function renderGallery(p) {
+    var images = p.images && p.images.length ? p.images : [p.image];
+    $("main-photo").src = images[0];
+    $("main-photo").alt = p.name;
+    $("thumbs").innerHTML = images
+      .map(function (src, i) {
+        return '<button class="thumb' + (i === 0 ? " active" : "") + '" type="button" data-src="' + JU.escapeHtml(src) + '"><img src="' + JU.escapeHtml(src) + '" alt="' + JU.escapeHtml(p.name) + '"></button>';
+      })
+      .join("");
+    Array.prototype.forEach.call($("thumbs").querySelectorAll(".thumb"), function (btn) {
+      btn.addEventListener("click", function () {
+        $("main-photo").src = btn.getAttribute("data-src");
+        Array.prototype.forEach.call($("thumbs").querySelectorAll(".thumb"), function (b) { b.classList.remove("active"); });
+        btn.classList.add("active");
+      });
+    });
+  }
+
+  async function loadReviews() {
+    try {
+      var reviews = await JU.api("/api/products/" + encodeURIComponent(product.id) + "/reviews");
+      var sec = $("reviews-section");
+      if (!sec) return;
+      var html = '<h3 class="form-title">Customer reviews</h3>';
+      if (!reviews.length) {
+        html += '<p class="muted small">No reviews yet. Be the first to review after your purchase.</p>';
+      } else {
+        html += reviews.map(function (r) {
+          return '<div class="review-card" style="border-bottom:1px solid #e5e7eb;padding:10px 0">' +
+            '<div><strong>' + JU.escapeHtml(r.customer_name || "Customer") + '</strong> ' +
+            '<span style="color:#b45309">' + '★'.repeat(r.rating) + '</span>' +
+            (r.verified_purchase ? ' <span class="muted small">(verified purchase)</span>' : '') +
+            '<span class="muted small" style="float:right">' + JU.escapeHtml(r.created_at) + '</span></div>' +
+            (r.text ? '<p class="small mt">' + JU.escapeHtml(r.text) + '</p>' : '') +
+            (r.photo_url ? '<div class="mt"><img src="' + JU.escapeHtml(r.photo_url) + '" style="max-width:120px;border-radius:6px"></div>' : '') +
+            '</div>';
+        }).join("");
+      }
+      // review form
+      try {
+        var me = await JU.api("/api/auth/me");
+        if (me.customer) {
+          var elig = await JU.api("/api/reviews/eligibility?product_id=" + encodeURIComponent(product.id));
+          if (elig.can_review) {
+            html += '<div class="mt"><h4>Write a review</h4>' +
+              '<div class="field"><label>Rating</label><select id="rev-rating"><option value="5">5 - Excellent</option><option value="4">4 - Good</option><option value="3">3 - Average</option><option value="2">2 - Poor</option><option value="1">1 - Bad</option></select></div>' +
+              '<div class="field"><label>Your review</label><textarea id="rev-text" rows="3"></textarea></div>' +
+              '<div class="field"><label>Photo URL (optional)</label><input id="rev-photo" placeholder="/uploads/... or https://"></div>' +
+              '<button class="btn small" id="rev-submit">Submit review</button><div class="form-msg" id="rev-msg"></div></div>';
+          }
+        } else {
+          html += '<p class="muted small mt">Log in to write a review after purchase.</p>';
+        }
+      } catch (e) {}
+      sec.innerHTML = html;
+      sec.hidden = false;
+      var btn = $("rev-submit");
+      if (btn) {
+        btn.addEventListener("click", async function () {
+          try {
+            var res = await JU.api("/api/products/" + encodeURIComponent(product.id) + "/reviews", { method: "POST", body: {
+              rating: Number($("rev-rating").value),
+              text: $("rev-text").value.trim(),
+              photo_url: $("rev-photo").value.trim(),
+            } });
+            JU.showMsg($("rev-msg"), res.message, true);
+            btn.disabled = true;
+          } catch (e) { JU.showMsg($("rev-msg"), e.message, false); }
+        });
+      }
+    } catch (e) {}
+  }
+
+  async function init() {
+    JU.refreshHeader();
+    var id = JU.qs("id");
+    if (!id) {
+      $("loading").hidden = true;
+      $("error-box").hidden = false;
+      $("error-box").innerHTML = 'No product selected. <a href="/#shop">Go to the shop</a>.';
+      return;
+    }
+    try {
+      cfg = await JU.getConfig();
+      product = await JU.api("/api/products/" + encodeURIComponent(id));
+      product.variants = product.variants.filter(function (v) { return v.active; });
+      if (!product.variants.length) throw new Error("This product is not available right now.");
+      selectedVariantId = product.variants[0].id;
+      $("loading").hidden = true;
+      $("product").hidden = false;
+      renderGallery(product);
+      renderInfo();
+      loadReviews();
+    } catch (e) {
+      $("loading").hidden = true;
+      $("error-box").hidden = false;
+      $("error-box").innerHTML = JU.escapeHtml(e.message) + ' <a href="/#shop">Back to shop</a>';
+    }
+  }
+
+  init();
+})();

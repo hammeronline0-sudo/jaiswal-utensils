@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Checkout | Jaiswal Utensils</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="logo" href="/"><img src="assets/img/logo.png" alt="Jaiswal Utensils logo"><span>Jaiswal Utensils<small>Maharajganj, UP</small></span></a>
+      <nav class="nav">
+        <a class="nav-link" href="/#shop">Shop</a>
+        <a class="call-btn" href="tel:+919621574734">Call us</a>
+        <a class="nav-link" id="account-link" href="account.html">Account</a>
+        <a class="nav-link" href="contact.html">Contact</a>
+        <a class="cart-link" href="cart.html">Cart<span class="badge" id="cart-count">0</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <h1 class="page-title">Checkout</h1>
+    <p class="page-sub" id="login-hint"></p>
+
+    <div class="panel" id="pay-panel" hidden>
+      <h3 class="form-title">Pay with UPI QR</h3>
+      <p class="form-sub" id="upi-note"></p>
+      <div class="qr-box" id="upi-box"></div>
+      <div class="btn-row" style="justify-content:center">
+        <a class="btn secondary" id="upi-track-link" href="#">View my order</a>
+      </div>
+    </div>
+
+    <form id="checkout-form" novalidate hidden>
+      <div class="panel">
+        <h3 class="form-title">Delivery details</h3>
+        <p class="form-sub">We will call you to confirm your order.</p>
+
+        <div id="saved-addresses" hidden>
+          <div class="field">
+            <label for="saved-select">Use a saved address</label>
+            <select id="saved-select"></select>
+          </div>
+        </div>
+
+        <div class="field" id="f-name">
+          <label for="name">Full name</label>
+          <input type="text" id="name" name="name" autocomplete="name" placeholder="Your full name">
+          <div class="error">Please enter your full name.</div>
+        </div>
+
+        <div class="field-row">
+          <div class="field" id="f-phone">
+            <label for="phone">Phone number</label>
+            <input type="tel" id="phone" name="phone" inputmode="numeric" maxlength="10" autocomplete="tel" placeholder="10 digit mobile number">
+            <div class="error">Please enter a 10 digit mobile number.</div>
+          </div>
+          <div class="field" id="f-pincode">
+            <label for="pincode">Pincode</label>
+            <input type="text" id="pincode" name="pincode" inputmode="numeric" maxlength="6" autocomplete="postal-code" placeholder="6 digit pincode">
+            <div class="error">Please enter a 6 digit pincode.</div>
+          </div>
+        </div>
+
+        <div class="field" id="f-address">
+          <label for="address">Full address</label>
+          <textarea id="address" name="address" autocomplete="street-address" placeholder="House no, street, area, landmark"></textarea>
+          <div class="error">Please enter your full address.</div>
+        </div>
+
+        <div class="field" id="f-city">
+          <label for="city">City, village or district</label>
+          <input type="text" id="city" name="city" autocomplete="address-level2" placeholder="For example: Maharajganj">
+          <div class="error">Please enter your city or village.</div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="alt-phone">Alternate phone (optional)</label>
+            <input type="tel" id="alt-phone" name="alt_phone" inputmode="numeric" maxlength="10" placeholder="Alternate mobile number">
+          </div>
+          <div class="field">
+            <label for="email">Email (optional, for order updates)</label>
+            <input type="email" id="email" name="email" autocomplete="email" placeholder="your@email.com">
+          </div>
+        </div>
+        <div class="field">
+          <label for="landmark">Landmark (optional)</label>
+          <input type="text" id="landmark" name="landmark" placeholder="Nearby shop, school or temple">
+        </div>
+        <div class="field">
+          <label for="customer-note">Delivery note (optional)</label>
+          <textarea id="customer-note" name="customer_note" rows="2" placeholder="Any instruction for delivery"></textarea>
+        </div>
+        <label class="check-line" id="save-address-line" hidden><input type="checkbox" id="save-address" checked> Save this address to my account</label>
+      </div>
+
+      <div class="panel">
+        <h3 class="form-title">Payment method</h3>
+        <div class="pay-options" id="pay-options"></div>
+        <div id="order-summary"></div>
+        <button class="btn" type="submit" id="place-order">Place order</button>
+        <a class="btn ghost" href="cart.html" style="margin-top:10px">Back to cart</a>
+        <div class="form-msg" id="form-msg"></div>
+      </div>
+    </form>
+
+    <p class="loading" id="loading">Loading checkout...</p>
+  </main>
+
+  <footer>
+    &copy; 2026 Jaiswal Utensils, Maharajganj, Uttar Pradesh &nbsp;|&nbsp; <a href="mailto:jaiswalutensils@gmail.com">jaiswalutensils@gmail.com</a>
+  </footer>
+
+  <script src="assets/app.js"></script>
+  <script src="assets/checkout.js"></script>
+  <nav class="bottom-nav" aria-label="Mobile navigation">
+    <a href="/"><span class="bn-icon">🏠</span>Home</a>
+    <a href="/#shop"><span class="bn-icon">🛍️</span>Shop</a>
+    <a href="cart.html"><span class="bn-icon">🛒</span>Cart</a>
+    <a href="order.html"><span class="bn-icon">📦</span>Track</a>
+    <a href="account.html"><span class="bn-icon">👤</span>Account</a>
+  </nav>
+</body>
+</html>

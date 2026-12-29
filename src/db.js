@@ -1,0 +1,437 @@
+import { DatabaseSync } from 'node:sqlite';
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+export const DB_PATH = process.env.DB_PATH || path.join(__dirname, '..', 'data', 'shop.db');
+fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+
+export const db = new DatabaseSync(DB_PATH);
+db.exec('PRAGMA journal_mode = WAL;');
+db.exec('PRAGMA foreign_keys = ON;');
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS customers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT,
+  email TEXT UNIQUE,
+  phone TEXT UNIQUE,
+  google_id TEXT UNIQUE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  id TEXT PRIMARY KEY,
+  customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL,
+  is_admin INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  expires_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS otp_codes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  phone TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS categories (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  slug TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS products (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+  name TEXT NOT NULL,
+  slug TEXT NOT NULL UNIQUE,
+  description TEXT NOT NULL DEFAULT '',
+  image TEXT NOT NULL DEFAULT '',
+  images_json TEXT NOT NULL DEFAULT '[]',
+  delivery_charge INTEGER NOT NULL DEFAULT 50,
+  cod_allowed INTEGER NOT NULL DEFAULT 1,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS variants (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  label TEXT NOT NULL,
+  price INTEGER NOT NULL,
+  mrp INTEGER NOT NULL,
+  stock INTEGER,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS carts (
+  owner_key TEXT PRIMARY KEY,
+  coupon_code TEXT,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS cart_items (
+  owner_key TEXT NOT NULL,
+  variant_id INTEGER NOT NULL REFERENCES variants(id) ON DELETE CASCADE,
+  qty INTEGER NOT NULL,
+  added_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (owner_key, variant_id)
+);
+
+CREATE TABLE IF NOT EXISTS addresses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+  label TEXT NOT NULL DEFAULT 'Home',
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  pincode TEXT NOT NULL,
+  address_line TEXT NOT NULL,
+  city TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS coupons (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT NOT NULL UNIQUE,
+  type TEXT NOT NULL CHECK (type IN ('percent', 'flat')),
+  value INTEGER NOT NULL,
+  min_order INTEGER NOT NULL DEFAULT 0,
+  max_discount INTEGER,
+  active INTEGER NOT NULL DEFAULT 1,
+  expires_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS orders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_no TEXT NOT NULL UNIQUE,
+  customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL,
+  guest_session TEXT,
+  contact_name TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  pincode TEXT NOT NULL,
+  address_line TEXT NOT NULL,
+  city TEXT NOT NULL,
+  subtotal INTEGER NOT NULL,
+  mrp_total INTEGER NOT NULL,
+  discount INTEGER NOT NULL DEFAULT 0,
+  delivery INTEGER NOT NULL DEFAULT 0,
+  total INTEGER NOT NULL,
+  coupon_code TEXT,
+  payment_method TEXT NOT NULL,
+  payment_status TEXT NOT NULL,
+  status TEXT NOT NULL,
+  razorpay_order_id TEXT,
+  razorpay_payment_id TEXT,
+  tracking_note TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS order_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  product_id INTEGER,
+  variant_id INTEGER,
+  name TEXT NOT NULL,
+  variant_label TEXT NOT NULL,
+  price INTEGER NOT NULL,
+  mrp INTEGER NOT NULL,
+  qty INTEGER NOT NULL,
+  cod_allowed INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS order_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  status TEXT NOT NULL,
+  note TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS activity (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id TEXT,
+  customer_id INTEGER,
+  type TEXT NOT NULL,
+  product_id INTEGER,
+  variant_id INTEGER,
+  query TEXT,
+  meta TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel TEXT NOT NULL,
+  to_address TEXT NOT NULL,
+  subject TEXT,
+  body TEXT,
+  status TEXT NOT NULL,
+  error TEXT,
+  order_id INTEGER,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS admin_users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT NOT NULL UNIQUE,
+  name TEXT,
+  password_hash TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'owner' CHECK (role IN ('owner', 'manager', 'staff')),
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  last_login_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  admin_email TEXT,
+  admin_role TEXT,
+  action TEXT NOT NULL,
+  details TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS login_attempts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT,
+  ip TEXT,
+  success INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS owner_notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  body TEXT,
+  link TEXT,
+  is_read INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS settings_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  snapshot TEXT NOT NULL,
+  admin_email TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS templates (
+  key TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  body TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref_no TEXT NOT NULL UNIQUE,
+  order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  customer_id INTEGER,
+  type TEXT NOT NULL CHECK (type IN ('cancel', 'return')),
+  product_id INTEGER,
+  variant_id INTEGER,
+  qty INTEGER,
+  reason TEXT,
+  description TEXT,
+  photo_url TEXT,
+  status TEXT NOT NULL DEFAULT 'requested' CHECK (status IN ('requested', 'approved', 'rejected', 'resolved')),
+  resolution_note TEXT,
+  internal_note TEXT,
+  refund_amount INTEGER NOT NULL DEFAULT 0,
+  refund_status TEXT NOT NULL DEFAULT 'none' CHECK (refund_status IN ('none', 'pending', 'processing', 'refunded', 'failed')),
+  refund_ref TEXT,
+  refund_mode TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  resolved_at TEXT,
+  resolved_by TEXT
+);
+
+CREATE TABLE IF NOT EXISTS reviews (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  customer_id INTEGER NOT NULL,
+  order_id INTEGER,
+  rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  text TEXT,
+  photo_url TEXT,
+  verified_purchase INTEGER NOT NULL DEFAULT 1,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  moderated_by TEXT,
+  moderated_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS feedback (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id INTEGER,
+  customer_id INTEGER,
+  session_id TEXT,
+  rating TEXT NOT NULL,
+  comment TEXT,
+  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'reviewed')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS support_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref_no TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  email TEXT,
+  order_no TEXT,
+  category TEXT NOT NULL,
+  message TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'in_progress', 'resolved')),
+  internal_note TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS packing (
+  order_id INTEGER PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
+  started_at TEXT,
+  started_by TEXT,
+  checked_json TEXT NOT NULL DEFAULT '[]',
+  checks_json TEXT NOT NULL DEFAULT '{}',
+  note TEXT,
+  exception_reason TEXT,
+  packed_at TEXT,
+  packed_by TEXT,
+  ready_at TEXT,
+  ready_by TEXT
+);
+
+CREATE TABLE IF NOT EXISTS stock_adjustments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  variant_id INTEGER NOT NULL,
+  delta INTEGER NOT NULL,
+  type TEXT NOT NULL,
+  reason TEXT,
+  order_id INTEGER,
+  admin_email TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS customer_notes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  customer_id INTEGER NOT NULL,
+  note TEXT NOT NULL,
+  admin_email TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_orders_phone ON orders(phone);
+CREATE INDEX IF NOT EXISTS idx_activity_created ON activity(created_at);
+CREATE INDEX IF NOT EXISTS idx_notifications_order ON notifications(order_id);
+CREATE INDEX IF NOT EXISTS idx_requests_order ON requests(order_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_product ON reviews(product_id);
+`);
+
+// Safe additive migrations for databases created by the previous version.
+function addColumn(table, column, definition) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all();
+  if (!cols.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+}
+addColumn('categories', 'parent_id', 'INTEGER');
+for (const [c, d] of [
+  ['brand', "TEXT DEFAULT ''"],
+  ['model', "TEXT DEFAULT ''"],
+  ['specifications', "TEXT DEFAULT ''"],
+  ['material', "TEXT DEFAULT ''"],
+  ['colour', "TEXT DEFAULT ''"],
+  ['weight', "TEXT DEFAULT ''"],
+  ['capacity', "TEXT DEFAULT ''"],
+  ['sku', "TEXT DEFAULT ''"],
+  ['featured', 'INTEGER NOT NULL DEFAULT 0'],
+  ['new_arrival', 'INTEGER NOT NULL DEFAULT 0'],
+  ['best_seller', 'INTEGER NOT NULL DEFAULT 0'],
+  ['archived', 'INTEGER NOT NULL DEFAULT 0'],
+  ['video_url', "TEXT DEFAULT ''"],
+  ['audio_url', "TEXT DEFAULT ''"],
+]) addColumn('products', c, d);
+for (const [c, d] of [
+  ['sku', "TEXT DEFAULT ''"],
+  ['image', "TEXT DEFAULT ''"],
+  ['cod_allowed', 'INTEGER'],
+  ['low_stock_limit', 'INTEGER NOT NULL DEFAULT 2'],
+]) addColumn('variants', c, d);
+for (const [c, d] of [
+  ['alt_phone', "TEXT DEFAULT ''"],
+  ['email', "TEXT DEFAULT ''"],
+  ['landmark', "TEXT DEFAULT ''"],
+  ['customer_note', "TEXT DEFAULT ''"],
+  ['internal_note', "TEXT DEFAULT ''"],
+  ['courier_name', "TEXT DEFAULT ''"],
+  ['awb', "TEXT DEFAULT ''"],
+  ['tracking_url', "TEXT DEFAULT ''"],
+  ['dispatch_date', "TEXT DEFAULT ''"],
+  ['est_delivery', "TEXT DEFAULT ''"],
+  ['ship_note', "TEXT DEFAULT ''"],
+  ['dispatched_at', 'TEXT'],
+  ['dispatched_by', 'TEXT'],
+  ['confirmed_at', 'TEXT'],
+  ['confirmed_by', 'TEXT'],
+  ['cancel_reason', "TEXT DEFAULT ''"],
+]) addColumn('orders', c, d);
+for (const [c, d] of [
+  ['scope', "TEXT NOT NULL DEFAULT 'all'"],
+  ['scope_id', 'INTEGER'],
+  ['starts_at', 'TEXT'],
+  ['usage_limit', 'INTEGER'],
+  ['used_count', 'INTEGER NOT NULL DEFAULT 0'],
+]) addColumn('coupons', c, d);
+addColumn('activity', 'order_id', 'INTEGER');
+addColumn('sessions', 'admin_user_id', 'INTEGER');
+addColumn('sessions', 'admin_role', 'TEXT');
+addColumn('order_items', 'sku', "TEXT DEFAULT ''");
+
+// Seed only the real data the shop already sells. Do not invent extra stock or sizes.
+const seedCategory = db.prepare('SELECT id FROM categories WHERE slug = ?').get('bottles');
+if (!seedCategory) {
+  const cat = db.prepare('INSERT INTO categories (name, slug) VALUES (?, ?)').run('Bottles', 'bottles');
+  const prod = db
+    .prepare(
+      `INSERT INTO products (category_id, name, slug, description, image, images_json, delivery_charge, cod_allowed, active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`
+    )
+    .run(
+      cat.lastInsertRowid,
+      'Milton Thermosteel Bottle 500 ml',
+      'milton-thermosteel-bottle-500-ml',
+      'Strong stainless steel bottle. Keeps your water or tea hot or cold for 24 hours. Leak-proof lid. Easy to carry to work, school and travel.',
+      'assets/img/bottle-1.webp',
+      JSON.stringify(['assets/img/bottle-1.webp', 'assets/img/bottle-2.webp']),
+      50,
+      1
+    );
+  db.prepare('INSERT INTO variants (product_id, label, price, mrp, stock, active) VALUES (?, ?, ?, ?, ?, 1)').run(
+    prod.lastInsertRowid,
+    '500 ml',
+    700,
+    1050,
+    null // stock is not tracked until the owner enters it in the admin panel
+  );
+}
+
+/** Append an ISO-like UTC timestamp for SQLite. */
+export function nowIso() {
+  return new Date().toISOString().replace('T', ' ').slice(0, 19);
+}

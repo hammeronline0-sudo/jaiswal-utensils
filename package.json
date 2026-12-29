@@ -1,0 +1,17 @@
+{
+  "name": "jaiswal-utensils",
+  "version": "2.0.0",
+  "description": "Jaiswal Utensils shop with catalogue, cart, checkout, customer accounts, order tracking and owner admin.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "dev": "node --env-file-if-exists=.env --watch server.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "multer": "^2.5.0",
+    "pdfkit": "^0.15.2",
+    "qrcode": "^1.5.4"
+  }
+}

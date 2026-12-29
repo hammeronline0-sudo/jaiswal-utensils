@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: jaiswal-utensils
+    runtime: node
+    nodeVersion: 22
+    plan: starter
+    buildCommand: npm ci
+    startCommand: node server.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: DB_PATH
+        value: /var/data/shop.db
+      - key: PUBLIC_URL
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: COD_LIMIT
+        value: "1000"
+    disk:
+      name: data
+      mountPath: /var/data
+      sizeGB: 1

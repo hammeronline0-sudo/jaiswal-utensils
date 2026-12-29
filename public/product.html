@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Product | Jaiswal Utensils, Maharajganj</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="logo" href="/"><img src="assets/img/logo.png" alt="Jaiswal Utensils logo"><span>Jaiswal Utensils<small>Maharajganj, UP</small></span></a>
+      <nav class="nav">
+        <a class="nav-link" href="/#shop">Shop</a>
+        <a class="call-btn" href="tel:+919621574734">Call us</a>
+        <a class="nav-link" id="account-link" href="account.html">Account</a>
+        <a class="nav-link" href="contact.html">Contact</a>
+        <a class="cart-link" href="cart.html">Cart<span class="badge" id="cart-count">0</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="breadcrumb"><a href="/">Home</a> / <a href="/#shop">Shop</a> / <span id="crumb">Product</span></div>
+    <p class="loading" id="loading">Loading product...</p>
+    <div id="error-box" hidden class="notice error mt"></div>
+    <section class="product" id="product" hidden>
+      <div class="gallery">
+        <div class="photo"><img id="main-photo" src="" alt=""></div>
+        <div class="thumbs" id="thumbs"></div>
+      </div>
+      <div class="info" id="info"></div>
+    </section>
+    <div class="panel mt" id="reviews-section" hidden></div>
+  </main>
+
+  <footer>
+    &copy; 2026 Jaiswal Utensils, Maharajganj, Uttar Pradesh &nbsp;|&nbsp; <a href="mailto:jaiswalutensils@gmail.com">jaiswalutensils@gmail.com</a>
+  </footer>
+
+  <script src="assets/app.js"></script>
+  <script src="assets/product.js"></script>
+  <nav class="bottom-nav" aria-label="Mobile navigation">
+    <a href="/"><span class="bn-icon">🏠</span>Home</a>
+    <a href="/#shop"><span class="bn-icon">🛍️</span>Shop</a>
+    <a href="cart.html"><span class="bn-icon">🛒</span>Cart</a>
+    <a href="order.html"><span class="bn-icon">📦</span>Track</a>
+    <a href="account.html"><span class="bn-icon">👤</span>Account</a>
+  </nav>
+</body>
+</html>

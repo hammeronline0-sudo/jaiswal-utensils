@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Owner admin | Jaiswal Utensils</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="logo" href="/"><img src="assets/img/logo.png" alt="Jaiswal Utensils logo"><span>Jaiswal Utensils<small>Owner admin</small></span></a>
+      <nav class="nav">
+        <a class="nav-link" href="/">View shop</a>
+        <button class="nav-link" type="button" id="logout-btn" hidden>Log out</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <p class="loading" id="loading">Loading admin panel...</p>
+
+    <form class="panel" id="login-form" hidden novalidate style="max-width:440px;margin:40px auto">
+      <h3 class="form-title">Owner login</h3>
+      <p class="form-sub">Use the admin email and password set on the server.</p>
+      <div class="field">
+        <label for="login-email">Email</label>
+        <input type="email" id="login-email" autocomplete="username" placeholder="Owner email">
+      </div>
+      <div class="field">
+        <label for="login-password">Password</label>
+        <input type="password" id="login-password" autocomplete="current-password" placeholder="Password">
+      </div>
+      <button class="btn" type="submit">Log in</button>
+      <div class="form-msg" id="login-msg"></div>
+    </form>
+
+    <div id="panel" hidden>
+      <div class="admin-head" style="margin-top:20px">
+        <div>
+          <h1 style="font-size:1.5rem">Owner admin</h1>
+          <p class="muted small" id="admin-email"></p>
+        </div>
+        <button class="btn ghost small" type="button" id="refresh-btn">Refresh</button>
+      </div>
+      <div class="tabs" id="tabs">
+        <button class="tab active" type="button" data-tab="overview">Overview</button>
+        <button class="tab" type="button" data-tab="orders">Orders</button>
+        <button class="tab" type="button" data-tab="products">Products</button>
+        <button class="tab" type="button" data-tab="categories">Categories</button>
+        <button class="tab" type="button" data-tab="coupons">Coupons</button>
+        <button class="tab" type="button" data-tab="customers">Customers</button>
+        <button class="tab" type="button" data-tab="activity">Customer activity</button>
+        <button class="tab" type="button" data-tab="notifications">Messages sent</button>
+      </div>
+      <div id="tab-body"></div>
+    </div>
+  </main>
+
+  <div id="modal-root"></div>
+
+  <footer>
+    &copy; 2026 Jaiswal Utensils, Maharajganj, Uttar Pradesh
+  </footer>
+
+  <script src="assets/app.js"></script>
+  <script src="assets/admin.js"></script>
+</body>
+</html>

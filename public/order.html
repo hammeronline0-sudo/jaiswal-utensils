@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Order status | Jaiswal Utensils</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="logo" href="/"><img src="assets/img/logo.png" alt="Jaiswal Utensils logo"><span>Jaiswal Utensils<small>Maharajganj, UP</small></span></a>
+      <nav class="nav">
+        <a class="nav-link" href="/#shop">Shop</a>
+        <a class="call-btn" href="tel:+919621574734">Call us</a>
+        <a class="nav-link" id="account-link" href="account.html">Account</a>
+        <a class="nav-link" href="contact.html">Contact</a>
+        <a class="cart-link" href="cart.html">Cart<span class="badge" id="cart-count">0</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <h1 class="page-title center" id="page-title">Track your order</h1>
+
+    <div id="new-banner" class="success-box" hidden style="margin-bottom:18px">
+      <h3 id="new-title">Thank you! Your order is placed.</h3>
+      <p id="new-text"></p>
+      <p class="small">Keep the order number safe to check the status later.</p>
+    </div>
+
+    <form class="panel" id="lookup-form" hidden novalidate>
+      <h3 class="form-title">Find your order</h3>
+      <p class="form-sub">Enter the order number and the phone number used for the order.</p>
+      <div class="field-row">
+        <div class="field">
+          <label for="lookup-order">Order number</label>
+          <input type="text" id="lookup-order" placeholder="e.g. JU-2026-000001" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="lookup-phone">Phone number</label>
+          <input type="tel" id="lookup-phone" inputmode="numeric" maxlength="10" placeholder="10 digit mobile number">
+        </div>
+      </div>
+      <button class="btn" type="submit">Check order</button>
+      <div class="form-msg" id="lookup-msg"></div>
+    </form>
+
+    <div class="panel" id="phone-gate" hidden>
+      <h3 class="form-title">Verify your phone number</h3>
+      <p class="form-sub">Please enter the phone number used for this order to see the details.</p>
+      <div class="field" id="f-gate-phone">
+        <label for="gate-phone">Phone number</label>
+        <input type="tel" id="gate-phone" inputmode="numeric" maxlength="10" placeholder="10 digit mobile number">
+        <div class="error">Please enter the phone number used for this order.</div>
+      </div>
+      <button class="btn" type="button" id="gate-btn">Show order</button>
+      <div class="form-msg" id="gate-msg"></div>
+    </div>
+
+    <p class="loading" id="loading" hidden>Loading order...</p>
+    <div id="order-view" hidden></div>
+  </main>
+
+  <footer>
+    &copy; 2026 Jaiswal Utensils, Maharajganj, Uttar Pradesh &nbsp;|&nbsp; <a href="mailto:jaiswalutensils@gmail.com">jaiswalutensils@gmail.com</a>
+  </footer>
+
+  <script src="assets/app.js"></script>
+  <script src="assets/order.js"></script>
+  <nav class="bottom-nav" aria-label="Mobile navigation">
+    <a href="/"><span class="bn-icon">🏠</span>Home</a>
+    <a href="/#shop"><span class="bn-icon">🛍️</span>Shop</a>
+    <a href="cart.html"><span class="bn-icon">🛒</span>Cart</a>
+    <a href="order.html"><span class="bn-icon">📦</span>Track</a>
+    <a href="account.html"><span class="bn-icon">👤</span>Account</a>
+  </nav>
+</body>
+</html>
