@@ -75,8 +75,10 @@ export const STATUS_NOTIFY = {
 // ---------- Settings ----------
 const DEFAULT_SETTINGS = {
   store_name: 'Jaiswal Utensils',
-  store_phone: '+91 96215 74734',
+  store_phone: '',
   store_whatsapp: '',
+  upi_vpa: '9621574734@fam',
+  upi_payee_name: 'Jaiswal Utensils',
   store_email: 'jaiswalutensils@gmail.com',
   store_address: 'Jaiswal Utensils, Maharajganj, Uttar Pradesh',
   business_hours: '',
@@ -197,7 +199,7 @@ const DEFAULT_TEMPLATES = {
   order_cancelled: {
     name: 'Order cancelled',
     subject: 'Order {{order_no}} cancelled',
-    body: 'Hello {{customer_name}}, your order {{order_no}} has been cancelled. Reason: {{reason}}. Contact us on {{shop_phone}} for help.',
+    body: 'Hello {{customer_name}}, your order {{order_no}} has been cancelled. Reason: {{reason}}. Contact us at {{shop_email}} for help.',
   },
   return_update: {
     name: 'Return or cancellation request update',
@@ -314,7 +316,7 @@ export async function notifyCustomer(order, templateKey, extraVars = {}) {
     courier_name: order.courier_name || 'courier',
     awb: order.awb || '',
     reason: order.cancel_reason || extraVars.reason || '',
-    shop_phone: config.shopPhone,
+    shop_email: config.shopEmail,
     ...extraVars,
   };
   const subject = renderTemplate(tpl?.subject || `Update for order ${order.order_no}`, vars);

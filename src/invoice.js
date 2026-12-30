@@ -14,7 +14,7 @@ export function streamInvoice(res, order, items) {
 
   doc.fontSize(18).fillColor('#0f766e').text('Jaiswal Utensils', { continued: false });
   doc.fontSize(10).fillColor('#374151').text(config.shopAddress);
-  doc.text(`Phone: ${config.shopPhone}   Email: ${config.shopEmail}`);
+  doc.text(`Email: ${config.shopEmail}`);
   doc.moveDown(1.2);
 
   doc.fontSize(16).fillColor('#111827').text('INVOICE', { align: 'right' });

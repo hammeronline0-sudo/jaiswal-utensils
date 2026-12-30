@@ -22,7 +22,7 @@ export const config = {
   razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
   razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
-  upiVpa: process.env.UPI_VPA || '',
+  upiVpa: process.env.UPI_VPA || '9621574734@fam',
   upiName: process.env.UPI_PAYEE_NAME || 'Jaiswal Utensils',
   resendKey: process.env.RESEND_API_KEY || '',
   mailFrom: process.env.MAIL_FROM || '',
@@ -32,7 +32,6 @@ export const config = {
   whatsappTemplate: process.env.WHATSAPP_TEMPLATE_NAME || '',
   whatsappTemplateLang: process.env.WHATSAPP_TEMPLATE_LANG || 'en',
   ownerWhatsapp: process.env.OWNER_WHATSAPP || '919621574734',
-  shopPhone: '+91 96215 74734',
   shopEmail: 'jaiswalutensils@gmail.com',
   shopAddress: 'Jaiswal Utensils, Maharajganj, Uttar Pradesh',
 };

@@ -53,25 +53,12 @@
   const SECTIONS = [
     { key: 'dashboard', label: 'Dashboard', perm: 'dashboard' },
     { key: 'notifications', label: 'Notifications', perm: 'notifications' },
-    { key: 'tasks', label: "Today's tasks", perm: 'dashboard' },
     { key: 'orders', label: 'Orders', perm: 'orders' },
     { key: 'requests', label: 'Cancel / return requests', perm: 'requests_view' },
     { key: 'payments', label: 'Payments & refunds', perm: 'payments' },
     { key: 'products', label: 'Products', perm: 'products' },
     { key: 'categories', label: 'Categories', perm: 'products' },
-    { key: 'inventory', label: 'Inventory', perm: 'inventory' },
-    { key: 'coupons', label: 'Coupons & offers', perm: 'offers' },
-    { key: 'customers', label: 'Customers', perm: 'customers' },
-    { key: 'reviews', label: 'Product reviews', perm: 'reviews' },
-    { key: 'feedback', label: 'Shopping feedback', perm: 'feedback' },
-    { key: 'support', label: 'Support requests', perm: 'requests' },
-    { key: 'activity', label: 'Customer activity', perm: 'activity' },
-    { key: 'engagement', label: 'Product engagement', perm: 'activity' },
-    { key: 'websiteConfig', label: 'Website configuration', perm: 'settings' },
-    { key: 'security', label: 'Security & access logs', perm: 'settings' },
-    { key: 'reports', label: 'Reports', perm: 'reports' },
-    { key: 'templates', label: 'Message templates', perm: 'templates' },
-    { key: 'settings', label: 'Master settings', perm: 'settings' },
+    { key: 'settings', label: 'Store settings', perm: 'settings' },
     { key: 'staff', label: 'Staff & security', perm: 'staff' },
     { key: 'audit', label: 'Audit log', perm: 'settings' },
   ];
@@ -951,7 +938,7 @@
       });
       $('tpl-preview').addEventListener('click', async () => {
         try {
-          const r = await call('/api/admin/templates/' + encodeURIComponent(t.key) + '/preview', { method: 'POST', body: { vars: { order_no: 'JU-2026-000001', customer_name: 'Customer', total: 750, tracking_link: 'https://example.com/order.html?order=JU-2026-000001', courier_name: 'Delhivery', awb: 'ABC123', reason: 'Test', ref_no: 'REQ-2026-0001', request_status: 'approved', note: 'Approved.', refund_status: 'processing', refund_ref: 'rfnd_1', shop_phone: '+91 96215 74734' } } });
+          const r = await call('/api/admin/templates/' + encodeURIComponent(t.key) + '/preview', { method: 'POST', body: { vars: { order_no: 'JU-2026-000001', customer_name: 'Customer', total: 750, tracking_link: 'https://example.com/order.html?order=JU-2026-000001', courier_name: 'Delhivery', awb: 'ABC123', reason: 'Test', ref_no: 'REQ-2026-0001', request_status: 'approved', note: 'Approved.', refund_status: 'processing', refund_ref: 'rfnd_1', shop_email: 'jaiswalutensils@gmail.com' } } });
           $('tpl-preview-out').innerHTML = '<strong>Subject:</strong> ' + esc(r.subject) + '<br><strong>Body:</strong> ' + esc(r.body);
         } catch (e) {}
       });

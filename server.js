@@ -1241,7 +1241,7 @@ app.post('/api/orders/:orderNo/requests', (req, res) => {
       return res.status(400).json({ error: 'This order can no longer be cancelled online. Please contact the shop for help.' });
     }
     if (order.status === 'payment_pending' || order.payment_status === 'pending') {
-      return res.status(400).json({ error: 'This order is waiting for payment. Contact the shop on ' + config.shopPhone + ' to cancel it.' });
+      return res.status(400).json({ error: 'This order is waiting for payment. Contact the shop at ' + config.shopEmail + ' to cancel it.' });
     }
     if (db.prepare("SELECT id FROM requests WHERE order_id = ? AND type = 'cancel' AND status = 'requested'").get(order.id)) {
       return res.status(409).json({ error: 'A cancellation request for this order is already with the shop.' });
