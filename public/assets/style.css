@@ -335,7 +335,7 @@ h3.form-title { font-size: 1.15rem; margin-bottom: 4px; }
 
 .field { margin-bottom: 14px; }
 .field label { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 4px; }
-input[type="text"], input[type="tel"], input[type="email"], input[type="password"], input[type="number"], input[type="date"], input[type="search"], select, textarea {
+input:not([type]), input[type="text"], input[type="tel"], input[type="email"], input[type="password"], input[type="number"], input[type="date"], input[type="search"], select, textarea {
   width: 100%;
   font-family: inherit;
   font-size: 1rem;
@@ -604,3 +604,84 @@ table.data input, table.data select { padding: 6px 8px; font-size: 0.86rem; }
 .modal { background: #fff; border-radius: 12px; padding: 20px; max-width: 900px; width: 100%; max-height: 90vh; overflow: auto; }
 
 .card-rating { font-size: 12px; color: #b45309; margin-bottom: 4px; }
+
+/* ---------- Owner admin mobile ---------- */
+.admin-main { min-width: 0; }
+
+@media (max-width: 720px) {
+  .admin-shell { display: block; }
+  .admin-sidebar {
+    position: static;
+    display: block;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    margin-bottom: 10px;
+  }
+  .admin-brand { display: none; }
+  .side-foot { margin: 4px 0 0; font-size: 13px; }
+  .side-foot a { color: #0f766e; font-weight: 600; text-decoration: none; }
+  .admin-sidebar nav {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 2px 0 6px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .admin-sidebar nav::-webkit-scrollbar { display: none; }
+  .side-link {
+    flex: 0 0 auto;
+    width: auto;
+    white-space: nowrap;
+    min-height: 40px;
+    padding: 8px 14px;
+    font-size: 14px;
+    font-weight: 600;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 999px;
+    color: #374151;
+  }
+  .side-link.active { background: #0f766e; border-color: #0f766e; color: #fff; }
+
+  .admin-topbar { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .admin-title { font-size: 1.2rem; flex: 1 1 auto; }
+  .topbar-right { width: 100%; flex-wrap: wrap; gap: 8px; }
+  .topbar-right #admin-email { order: 3; flex: 1 1 100%; font-size: 12px; }
+  .bell { min-height: 38px; padding: 6px 12px; font-size: 14px; }
+
+  .admin-shell .btn { width: auto; display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 14px; }
+  .admin-table .btn { min-height: 34px; padding: 5px 10px; font-size: 12px; }
+
+  .sec-body h3 { font-size: 1rem; }
+  .row-between { flex-direction: column; align-items: stretch; gap: 8px; }
+  .row-between > .row { width: 100%; }
+  .row-between select,
+  .row-between input,
+  .row-between .field { width: 100%; min-width: 0; flex: 1 1 100%; }
+  .row-between input, .row-between select { min-height: 42px; padding: 8px 10px; font-size: 16px; }
+  .sec-body > h3:first-child,
+  .sec-body > .row-between:first-child > h3 { display: none; }
+  .admin-shell .field input,
+  .admin-shell .field select,
+  .admin-shell .field textarea { font-size: 16px; width: 100%; }
+
+  .span2 { grid-column: auto; }
+  .modal-backdrop { padding: 8px; align-items: flex-end; }
+  .modal { width: 100%; max-width: 100%; border-radius: 16px 16px 0 0; max-height: 88vh; padding: 16px; }
+  .check-row { min-height: 32px; }
+
+  .modal input:not([type=checkbox]):not([type=radio]),
+  .modal select,
+  .modal textarea { width: 100%; min-height: 44px; padding: 10px 12px; font-size: 16px; }
+  .modal input[type=checkbox], .modal input[type=radio] { width: 18px; height: 18px; }
+
+  .admin-table { font-size: 12.5px; }
+  .admin-table th, .admin-table td { padding: 8px 6px; min-width: 84px; }
+  .admin-table a { white-space: nowrap; }
+  .stat-card { padding: 10px; }
+  .stat-value { font-size: 1.2rem; }
+  .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

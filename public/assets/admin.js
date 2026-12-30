@@ -73,10 +73,11 @@
     main.innerHTML = '<div class="admin-shell">' + navHtml() + '<section class="admin-main">' +
       '<div class="admin-topbar"><div class="admin-title" id="sec-title">Dashboard</div>' +
       '<div class="topbar-right"><button class="bell" id="bell-btn" type="button">Notifications <span class="bell-count" id="bell-count">0</span></button>' +
-      '<span class="muted small" id="admin-email"></span><button class="btn ghost small" id="logout-btn" type="button">Log out</button></div></div>' +
+      '<span class="muted small" id="admin-email"></span><button class="btn ghost small" id="logout-main" type="button">Log out</button></div></div>' +
       '<div id="sec-body" class="sec-body"></div></section></div>';
     document.querySelectorAll('.side-link').forEach((b) => b.addEventListener('click', () => loadSection(b.dataset.sec)));
-    $('logout-btn').addEventListener('click', logout);
+    if (state.admin) $('admin-email').textContent = state.admin.email + ' (' + state.admin.role + ')';
+    $('logout-main').addEventListener('click', logout);
     $('bell-btn').addEventListener('click', () => loadSection('notifications'));
     pollNotifications();
     setInterval(pollNotifications, 20000);
