@@ -541,6 +541,8 @@ app.get('/api/categories', (req, res) => {
 app.get('/api/products', (req, res) => {
   const q = String(req.query.q || '').trim();
   const category = String(req.query.category || '').trim();
+  const sort = String(req.query.sort || '').trim();
+  const inStockOnly = req.query.in_stock === '1';
   let rows = db.prepare('SELECT * FROM products WHERE active = 1 ORDER BY id').all();
   if (category) {
     const cat = db.prepare('SELECT id FROM categories WHERE slug = ?').get(category);
@@ -556,7 +558,12 @@ app.get('/api/products', (req, res) => {
     );
     logActivity(req, 'search', { query: q.slice(0, 100), meta: { results: rows.length } });
   }
-  res.json(rows.map(productOut).filter((p) => p.variants.some((v) => v.active)));
+  let out = rows.map(productOut).filter((p) => p.variants.some((v) => v.active));
+  if (inStockOnly) out = out.filter((p) => p.variants.some((v) => v.active && v.in_stock));
+  if (sort === 'price_asc') out.sort((a, b) => (a.price || 0) - (b.price || 0));
+  else if (sort === 'price_desc') out.sort((a, b) => (b.price || 0) - (a.price || 0));
+  else if (sort === 'name') out.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  res.json(out);
 });
 
 app.get('/api/products/:id', (req, res) => {

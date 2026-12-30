@@ -218,6 +218,9 @@ h1 { font-size: 2rem; line-height: 1.25; margin-bottom: 12px; }
 .shop-section h2, .section-title { text-align: center; font-size: 1.4rem; margin-bottom: 20px; }
 .search-bar { display: flex; gap: 10px; max-width: 560px; margin: 0 auto 16px; }
 .search-bar input { flex: 1; }
+.filter-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; max-width: 560px; margin: 0 auto 16px; }
+.filter-bar select { flex: 1; min-width: 160px; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; font-size: 0.9rem; }
+.filter-bar .check-line { display: flex; align-items: center; gap: 6px; font-size: 0.9rem; color: #374151; }
 .chips { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 24px; }
 .chip {
   border: 1px solid #d1d5db;

@@ -1,6 +1,6 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var state = { q: "", category: "", products: [], categories: [] };
+  var state = { q: "", category: "", sort: "", inStock: false, products: [], categories: [] };
 
   async function loadCategories() {
     try {
@@ -34,6 +34,8 @@
       var params = new URLSearchParams();
       if (state.q) params.set("q", state.q);
       if (state.category) params.set("category", state.category);
+      if (state.sort) params.set("sort", state.sort);
+      if (state.inStock) params.set("in_stock", "1");
       var list = await JU.api("/api/products" + (params.toString() ? "?" + params.toString() : ""));
       renderProducts(list);
       status.textContent = list.length ? "" : "No products found" + (state.q ? ' for "' + state.q + '"' : "") + ".";
@@ -79,6 +81,8 @@
   }
 
   $("search-btn").addEventListener("click", doSearch);
+  $("sort-select").addEventListener("change", function () { state.sort = $("sort-select").value; loadProducts(); });
+  $("in-stock-only").addEventListener("change", function () { state.inStock = $("in-stock-only").checked; loadProducts(); });
   $("search-input").addEventListener("keydown", function (e) {
     if (e.key === "Enter") {
       e.preventDefault();

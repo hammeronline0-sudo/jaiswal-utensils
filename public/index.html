@@ -40,6 +40,15 @@
         <button class="btn small" type="button" id="search-btn">Search</button>
       </div>
       <div class="chips" id="category-chips"></div>
+      <div class="filter-bar" id="filter-bar">
+        <select id="sort-select" aria-label="Sort products">
+          <option value="">Sort: Default</option>
+          <option value="price_asc">Price: Low to high</option>
+          <option value="price_desc">Price: High to low</option>
+          <option value="name">Name: A to Z</option>
+        </select>
+        <label class="check-line"><input type="checkbox" id="in-stock-only"> In stock only</label>
+      </div>
       <div id="product-grid" class="product-grid"></div>
       <p class="loading" id="shop-status">Loading products...</p>
     </section>
