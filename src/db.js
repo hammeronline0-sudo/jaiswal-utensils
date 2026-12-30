@@ -433,7 +433,7 @@ if (!seedCategory) {
 
 // First-order coupon for new customers. Safe to run on every start; ignores duplicates.
 try {
-  db.prepare("INSERT OR IGNORE INTO coupons (code, type, value, min_order, scope, active) VALUES ('FIRST100', 'flat', 100, 0, 'all', 1)").run();
+  db.prepare("INSERT OR IGNORE INTO coupons (code, type, value, min_order, scope, active) VALUES ('FIRST100', 'percent', 3, 0, 'all', 1)").run();
 } catch (e) {}
 
 /** Append an ISO-like UTC timestamp for SQLite. */
