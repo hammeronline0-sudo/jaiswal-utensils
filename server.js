@@ -1345,7 +1345,7 @@ app.post('/api/feedback', async (req, res) => {
 });
 
 // Customer support requests
-const SUPPORT_CATEGORIES = ['Order help', 'Payment help', 'Delivery help', 'Cancellation or return', 'Product question', 'Other'];
+const SUPPORT_CATEGORIES = ['Order help', 'Payment help', 'Delivery help', 'Cancellation or return', 'Product question', 'Wholesale enquiry', 'Other'];
 app.post('/api/support', async (req, res) => {
   loadSession(req, res, true);
   if (!rateLimit('sup:' + (req.session?.id || 'anon'), 5, 3600000)) return res.status(429).json({ error: 'Too many messages. Please try again later or call us.' });

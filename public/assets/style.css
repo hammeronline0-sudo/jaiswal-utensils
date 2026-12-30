@@ -155,6 +155,21 @@ header .wrap {
   border-radius: var(--r-pill); font-size: 0.72rem; font-weight: 800; padding: 0 6px;
 }
 
+/* ---------- Search suggestions ---------- */
+.search-suggestions {
+  position: absolute; top: 100%; left: 0; right: 0; margin-top: 6px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md);
+  box-shadow: var(--sh-md); z-index: 60; overflow: hidden; max-height: 320px; overflow-y: auto;
+}
+.search-suggestions .sg-item {
+  display: block; padding: 10px 14px; font-size: 0.9rem; color: var(--text-2);
+  text-decoration: none; cursor: pointer; border-bottom: 1px solid var(--border);
+  transition: background var(--t) var(--ease);
+}
+.search-suggestions .sg-item:last-child { border-bottom: none; }
+.search-suggestions .sg-item:hover, .search-suggestions .sg-item.active { background: var(--bg-2); color: var(--brand); }
+.search-suggestions .sg-empty { padding: 12px 14px; color: var(--muted); font-size: 0.85rem; }
+
 /* ---------- Search bar ---------- */
 .search-bar {
   display: flex; gap: var(--space-2); max-width: 640px; margin: 0 auto var(--space-4);

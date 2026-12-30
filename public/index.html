@@ -77,9 +77,10 @@
     <!-- Shop -->
     <section class="shop-section wrap" id="shop">
       <h2>Shop our products</h2>
-      <div class="search-bar">
-        <input type="search" id="search-input" placeholder="Search bottles and utensils" aria-label="Search products">
+      <div class="search-bar" style="position:relative;">
+        <input type="search" id="search-input" placeholder="Search bottles and utensils" aria-label="Search products" autocomplete="off">
         <button class="btn small" type="button" id="search-btn">Search</button>
+        <div id="search-suggestions" class="search-suggestions" role="listbox" aria-label="Search suggestions" hidden></div>
       </div>
       <div class="chips" id="category-chips"></div>
       <div class="filter-bar" id="filter-bar">
@@ -122,6 +123,17 @@
             <p>Email us anytime. We reply during business hours.</p>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- Wholesale -->
+    <section class="wrap" style="padding: var(--space-6,24px) 0;">
+      <div class="panel" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;">
+        <div>
+          <h3 class="form-title">Buying for your shop or an event?</h3>
+          <p class="form-sub" style="margin-bottom:0;">We supply utensils and kitchenware in bulk. Share your requirements and we will confirm availability and delivery.</p>
+        </div>
+        <a class="btn" href="wholesale.html">Wholesale enquiry</a>
       </div>
     </section>
 
@@ -188,6 +200,7 @@
         <h4>Company</h4>
         <ul>
           <li><a href="about.html">About us</a></li>
+          <li><a href="wholesale.html">Wholesale</a></li>
           <li><a href="contact.html">Contact</a></li>
           <li><a href="mailto:jaiswalutensils@gmail.com">jaiswalutensils@gmail.com</a></li>
         </ul>

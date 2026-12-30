@@ -151,6 +151,46 @@
     loadProducts(searchAbort ? searchAbort.signal : null);
   }
 
+  // Search suggestions (autocomplete) using the existing products API
+  var sgTimer = null;
+  var sgBox = $("search-suggestions");
+  function hideSuggestions() { if (sgBox) sgBox.hidden = true; }
+  function showSuggestions(list, q) {
+    if (!sgBox) return;
+    if (!q) { hideSuggestions(); return; }
+    if (!list.length) {
+      sgBox.innerHTML = '<div class="sg-empty">No matching products. Try a different word.</div>';
+      sgBox.hidden = false;
+      return;
+    }
+    sgBox.innerHTML = list.slice(0, 6).map(function (p) {
+      return '<a class="sg-item" href="product.html?id=' + p.id + '">' + JU.escapeHtml(p.name) + '</a>';
+    }).join("");
+    sgBox.hidden = false;
+  }
+  function scheduleSuggestions() {
+    if (sgTimer) clearTimeout(sgTimer);
+    sgTimer = setTimeout(async function () {
+      var q = $("search-input").value.trim();
+      if (q.length < 2) { hideSuggestions(); return; }
+      try {
+        var data = await JU.api("/api/products?q=" + encodeURIComponent(q));
+        var list = Array.isArray(data) ? data : (data && data.items) || [];
+        showSuggestions(list, q);
+      } catch (e) { hideSuggestions(); }
+    }, 250);
+  }
+  if (sgBox) {
+    $("search-input").addEventListener("input", scheduleSuggestions);
+    $("search-input").addEventListener("focus", function () { if ($("search-input").value.trim().length >= 2) scheduleSuggestions(); });
+    document.addEventListener("click", function (e) {
+      if (!sgBox.contains(e.target) && e.target !== $("search-input")) hideSuggestions();
+    });
+    $("search-input").addEventListener("keydown", function (e) {
+      if (e.key === "Escape") hideSuggestions();
+    });
+  }
+
   $("search-btn").addEventListener("click", doSearch);
   $("sort-select").addEventListener("change", function () { state.sort = $("sort-select").value; loadProducts(); });
   $("in-stock-only").addEventListener("change", function () { state.inStock = $("in-stock-only").checked; loadProducts(); });
