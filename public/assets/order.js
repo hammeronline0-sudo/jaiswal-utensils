@@ -101,7 +101,7 @@
       "</div>" +
       '<div class="btn-row"><a class="btn secondary" href="' + invoiceUrl + '" target="_blank" rel="noopener">Download invoice (PDF)</a>' +
       (phone ? '<a class="btn ghost" href="' + packingUrl + '" target="_blank" rel="noopener">Packing slip</a>' : '') +
-      '<a class="btn ghost" href="tel:+919621574734">Call for help</a></div>' +
+      '<a class="btn ghost" href="contact.html">Contact us</a></div>' +
       actionButtons(o) +
       "</div>" +
       '<div class="panel"><h3 class="form-title">Order progress</h3>' + timeline(o) + "</div>" +

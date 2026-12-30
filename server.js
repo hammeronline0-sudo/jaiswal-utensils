@@ -502,6 +502,8 @@ function orderOut(order) {
 
 // ---------- compression (Brotli / gzip) ----------
 app.use((req, res, next) => {
+  // Compression temporarily disabled: the streaming implementation produced empty bodies.
+  return next();
   const accept = String(req.headers['accept-encoding'] || '');
   let enc = null;
   if (/\bbr\b/.test(accept)) enc = 'br';
@@ -511,6 +513,7 @@ app.use((req, res, next) => {
   const origEnd = res.end.bind(res);
   let stream = null;
   let started = false;
+  let ended = false;
   function start() {
     if (started) return;
     started = true;
@@ -525,8 +528,7 @@ app.use((req, res, next) => {
     res.setHeader('Vary', 'Accept-Encoding');
     stream = enc === 'br' ? zlib.createBrotliCompress({ params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } }) : zlib.createGzip({ level: 6 });
     stream.on('data', (chunk) => origWrite(chunk));
-    stream.on('end', () => origEnd());
-    stream.on('error', () => { try { origEnd(); } catch {} });
+    stream.on('error', (e) => { console.error('comp stream err', e); try { origEnd(); } catch {} });
   }
   res.write = function (chunk, encoding2, cb) {
     if (!started) start();
@@ -536,6 +538,9 @@ app.use((req, res, next) => {
   res.end = function (chunk, encoding2, cb) {
     if (!started) start();
     if (stream) {
+      const done = () => { if (!ended) { ended = true; origEnd(); } };
+      stream.on('end', done);
+      stream.on('finish', done);
       if (chunk) stream.end(chunk, encoding2, cb);
       else stream.end();
       return res;

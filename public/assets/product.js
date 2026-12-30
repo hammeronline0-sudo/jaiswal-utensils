@@ -63,7 +63,7 @@
         : "<strong>Online payment only.</strong> Cash on Delivery is not allowed for this product.") +
       (cfg.online.razorpay || cfg.online.upiQr ? " Online payment is also available." : "") +
       "</p>" +
-      '<p class="trust"><a class="link" href="tel:+919621574734">Call to order: +91 96215 74734</a></p>';
+      '<p class="trust"><a class="link" href="contact.html">Need help? Contact us</a></p>';
 
     Array.prototype.forEach.call(document.querySelectorAll("[data-variant]"), function (btn) {
       btn.addEventListener("click", function () {
