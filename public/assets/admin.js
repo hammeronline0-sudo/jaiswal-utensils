@@ -23,10 +23,21 @@
   }
   state.closeModal = function (e) { if (!e || e.target.classList.contains('modal-backdrop')) $('modal-root').innerHTML = ''; };
 
+  function labelCells(headers, rowHtml) {
+    try {
+      const tpl = document.createElement('template');
+      tpl.innerHTML = '<table><tbody>' + rowHtml + '</tbody></table>';
+      const tr = tpl.content.querySelector('tr');
+      if (!tr) return rowHtml;
+      Array.from(tr.children).forEach((td, i) => { if (headers[i] !== undefined) td.setAttribute('data-label', headers[i]); });
+      return tpl.innerHTML.replace(/^<table><tbody>/, '').replace(/<\/tbody><\/table>$/, '');
+    } catch (e) { return rowHtml; }
+  }
+
   function table(headers, rows, renderRow) {
     return '<div class="table-wrap"><table class="admin-table"><thead><tr>' +
       headers.map((h) => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' +
-      (rows.length ? rows.map(renderRow).join('') : '<tr><td colspan="' + headers.length + '" class="muted center">No records</td></tr>') +
+      (rows.length ? rows.map((r) => labelCells(headers, renderRow(r))).join('') : '<tr class="empty-row"><td colspan="' + headers.length + '" class="muted center">No records</td></tr>') +
       '</tbody></table></div>';
   }
 
@@ -281,7 +292,7 @@
 
   async function showOrderDetail(orderNo) {
     const o = await call('/api/admin/orders/' + encodeURIComponent(orderNo));
-    const items = (o.items || []).map((it) => '<tr><td><img src="' + esc(it.variant_image || it.product_image || '') + '" style="width:40px;height:40px;object-fit:cover;border-radius:6px" onerror="this.style.display=\'none\'"></td><td>' + esc(it.name) + '<br><small>' + esc(it.variant_label) + '</small></td><td>' + esc(it.qty) + '</td><td>' + money(it.price) + '</td><td>' + money(it.price * it.qty) + '</td><td>' + esc(it.sku || '-') + '</td></tr>').join('');
+    const items = table(['', 'Item', 'Qty', 'Price', 'Amount', 'SKU'], o.items || [], (it) => '<tr><td><img src="' + esc(it.variant_image || it.product_image || '') + '" style="width:40px;height:40px;object-fit:cover;border-radius:6px" onerror="this.style.display=\'none\'"></td><td>' + esc(it.name) + '<br><small>' + esc(it.variant_label) + '</small></td><td>' + esc(it.qty) + '</td><td>' + money(it.price) + '</td><td>' + money(it.price * it.qty) + '</td><td>' + esc(it.sku || '-') + '</td></tr>');
     const events = (o.events || []).map((e) => '<li><strong>' + esc(J.statusLabel({ status: e.status })) + '</strong> <span class="small muted">' + esc(e.created_at) + '</span><br><span class="small">' + esc(e.note || '') + '</span></li>').join('');
     const packing = o.packing;
     const checked = new Set((packing && packing.checked) || []);
@@ -315,7 +326,7 @@
       '<div class="row"><button class="btn small" id="save-status">Save status</button>' +
       '<button class="btn ghost small" id="confirm-order-btn">Confirm order</button>' +
       '<button class="btn ghost small" id="cancel-order-btn">Cancel order</button></div></div></div>' +
-      '<div class="panel"><h3>Products</h3><div class="table-wrap"><table class="admin-table"><thead><tr><th></th><th>Item</th><th>Qty</th><th>Price</th><th>Amount</th><th>SKU</th></tr></thead><tbody>' + items + '</tbody></table></div></div>' +
+      '<div class="panel"><h3>Products</h3>' + items + '</div>' +
       '<div class="panel"><h3>Packing checklist</h3>' + checklistItems + checksHtml +
       '<div class="field mt"><label>Packing note</label><textarea id="pack-note" rows="2">' + esc(packing?.note || '') + '</textarea></div>' +
       '<div class="field"><label>Exception reason (if skipping checks)</label><input id="pack-exception" value="' + esc(packing?.exception_reason || '') + '"></div>' +
