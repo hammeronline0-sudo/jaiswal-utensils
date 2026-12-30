@@ -1013,3 +1013,26 @@ img { max-width: 100%; height: auto; }
   .modal { border-radius: 16px 16px 0 0; }
   .modal-backdrop { align-items: flex-end; }
 }
+
+/* ============ Accessibility ============ */
+.skip-link {
+  position: absolute; left: -9999px; top: auto; width: 1px; height: 1px; overflow: hidden;
+}
+.skip-link:focus {
+  position: fixed; top: 8px; left: 8px; width: auto; height: auto; padding: 10px 14px;
+  background: var(--c-charcoal, #171e19); color: #fff; z-index: 10000; border-radius: 8px;
+  text-decoration: none; font-weight: 700;
+}
+*:focus-visible {
+  outline: 3px solid var(--c-yellow, #ffe17c); outline-offset: 2px; border-radius: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important; scroll-behavior: auto !important;
+  }
+}
+@media (prefers-contrast: high) {
+  body { color: #000; background: #fff; }
+  .btn, .product-card, .panel { border-width: 2px; }
+}
