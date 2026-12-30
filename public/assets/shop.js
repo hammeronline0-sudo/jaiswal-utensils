@@ -2,6 +2,33 @@
   var $ = function (id) { return document.getElementById(id); };
   var state = { q: "", category: "", sort: "", inStock: false, products: [], categories: [] };
 
+  var CATEGORY_ICONS = { bottles: "💧", utensils: "🍳", cookware: "🍲", default: "🛍️" };
+
+  function renderCategoryGrid() {
+    var grid = document.getElementById("category-grid");
+    if (!grid) return;
+    if (!state.categories.length) { grid.innerHTML = ''; return; }
+    grid.innerHTML = state.categories.map(function (c) {
+      var icon = CATEGORY_ICONS[c.slug] || CATEGORY_ICONS.default;
+      return '<a class="category-card" href="/#shop" data-slug="' + JU.escapeHtml(c.slug) + '">' +
+        '<div class="cat-icon">' + icon + '</div>' +
+        '<h3>' + JU.escapeHtml(c.name) + '</h3>' +
+        '<p>Browse ' + JU.escapeHtml(c.name.toLowerCase()) + '</p>' +
+        '</a>';
+    }).join("");
+    Array.prototype.forEach.call(grid.querySelectorAll(".category-card"), function (card) {
+      card.addEventListener("click", function (e) {
+        e.preventDefault();
+        var slug = card.getAttribute("data-slug");
+        state.category = slug;
+        renderChips();
+        loadProducts();
+        var shop = document.getElementById("shop");
+        if (shop) shop.scrollIntoView({ behavior: "smooth" });
+      });
+    });
+  }
+
   async function loadCategories() {
     try {
       state.categories = await JU.api("/api/categories");
@@ -9,6 +36,7 @@
       state.categories = [];
     }
     renderChips();
+    renderCategoryGrid();
   }
 
   function renderChips() {

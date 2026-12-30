@@ -34,6 +34,21 @@
       '<h1>' + JU.escapeHtml(p.name) + '</h1>' +
       (p.rating && p.rating.count ? '<p class="card-rating">★ ' + JU.escapeHtml(p.rating.average) + ' / 5 (' + p.rating.count + ' reviews)</p>' : '') +
       '<p class="desc">' + JU.escapeHtml(p.description) + '</p>' +
+      (function () {
+        var specs = [];
+        if (p.brand) specs.push(['Brand', p.brand]);
+        if (p.model) specs.push(['Model', p.model]);
+        if (p.material) specs.push(['Material', p.material]);
+        if (p.capacity) specs.push(['Capacity', p.capacity]);
+        if (p.colour) specs.push(['Colour', p.colour]);
+        if (p.weight) specs.push(['Weight', p.weight]);
+        if (p.sku) specs.push(['SKU', p.sku]);
+        if (p.specifications) specs.push(['Specifications', p.specifications]);
+        if (!specs.length) return '';
+        return '<div class="specs-block" style="margin:var(--space-4,16px) 0;"><h4 style="color:var(--brand);margin-bottom:8px;font-size:0.95rem;">Product details</h4><dl class="kv">' +
+          specs.map(function (s) { return '<dt>' + JU.escapeHtml(s[0]) + '</dt><dd>' + JU.escapeHtml(s[1]) + '</dd>'; }).join('') +
+          '</dl></div>';
+      })() +
       (p.video_url ? '<div class="mt"><video controls style="width:100%;max-height:320px;border-radius:8px"><source src="' + JU.escapeHtml(p.video_url) + '"></video></div>' : '') +
       (p.audio_url ? '<div class="mt"><audio controls style="width:100%"><source src="' + JU.escapeHtml(p.audio_url) + '"></audio></div>' : '') +
       '<div class="price-row"><span class="price">' + JU.money(v.price) + '</span>' +
