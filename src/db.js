@@ -478,3 +478,41 @@ try {
 export function nowIso() {
   return new Date().toISOString().replace('T', ' ').slice(0, 19);
 }
+
+// ---------- performance indexes (idempotent) ----------
+try {
+  db.exec(`
+CREATE INDEX IF NOT EXISTS idx_sessions_customer ON sessions(customer_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
+CREATE INDEX IF NOT EXISTS idx_products_category ON products(category_id);
+CREATE INDEX IF NOT EXISTS idx_products_active ON products(active);
+CREATE INDEX IF NOT EXISTS idx_products_archived ON products(archived);
+CREATE INDEX IF NOT EXISTS idx_variants_product ON variants(product_id);
+CREATE INDEX IF NOT EXISTS idx_variants_active ON variants(active);
+CREATE INDEX IF NOT EXISTS idx_cart_items_owner ON cart_items(owner_key);
+CREATE INDEX IF NOT EXISTS idx_cart_items_variant ON cart_items(variant_id);
+CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id);
+CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at);
+CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
+CREATE INDEX IF NOT EXISTS idx_orders_payment ON orders(payment_status);
+CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
+CREATE INDEX IF NOT EXISTS idx_order_items_product ON order_items(product_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_product ON reviews(product_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_status ON reviews(status);
+CREATE INDEX IF NOT EXISTS idx_reviews_customer ON reviews(customer_id);
+CREATE INDEX IF NOT EXISTS idx_addresses_customer ON addresses(customer_id);
+CREATE INDEX IF NOT EXISTS idx_activity_session ON activity(session_id);
+CREATE INDEX IF NOT EXISTS idx_activity_customer ON activity(customer_id);
+CREATE INDEX IF NOT EXISTS idx_activity_created ON activity(created_at);
+CREATE INDEX IF NOT EXISTS idx_activity_product ON activity(product_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_order ON notifications(order_id);
+CREATE INDEX IF NOT EXISTS idx_otp_phone ON otp_codes(phone);
+CREATE INDEX IF NOT EXISTS idx_customers_email ON customers(email);
+CREATE INDEX IF NOT EXISTS idx_customers_phone ON customers(phone);
+CREATE INDEX IF NOT EXISTS idx_customers_google ON customers(google_id);
+CREATE INDEX IF NOT EXISTS idx_admin_email ON admin_users(email);
+CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_log(created_at);
+CREATE INDEX IF NOT EXISTS idx_login_ip ON login_attempts(ip);
+CREATE INDEX IF NOT EXISTS idx_login_created ON login_attempts(created_at);
+  `);
+} catch (e) { console.error('index creation:', e?.message); }

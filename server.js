@@ -1,10 +1,12 @@
 import express from 'express';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import path from 'node:path';
 import fs from 'node:fs';
 import QRCode from 'qrcode';
 import { fileURLToPath } from 'node:url';
 import { db, nowIso } from './src/db.js';
+import { cacheGet, cacheSet, cacheInvalidateProducts, cacheStats } from './src/cache.js';
 import {
   config,
   publicConfig,
@@ -47,6 +49,7 @@ ensureTemplates();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', 1);
 
 const SESSION_DAYS = 30;
 
@@ -134,10 +137,10 @@ function uniqueSlug(base, table, ignoreId = null) {
   }
 }
 
-function productOut(p) {
-  const variants = db.prepare('SELECT id, label, price, mrp, stock, active, sku, image, cod_allowed, low_stock_limit FROM variants WHERE product_id = ? ORDER BY id').all(p.id);
+function productOut(p, pre = null) {
+  const variants = pre?.variants ?? db.prepare('SELECT id, label, price, mrp, stock, active, sku, image, cod_allowed, low_stock_limit FROM variants WHERE product_id = ? ORDER BY id').all(p.id);
   const activeVariants = variants.filter((v) => v.active);
-  const cat = p.category_id ? db.prepare('SELECT id, name, slug FROM categories WHERE id = ?').get(p.category_id) : null;
+  const cat = pre?.categories ? (p.category_id ? pre.categories.get(p.category_id) || null : null) : (p.category_id ? db.prepare('SELECT id, name, slug FROM categories WHERE id = ?').get(p.category_id) : null);
   let images = [];
   try {
     images = JSON.parse(p.images_json || '[]');
@@ -146,7 +149,7 @@ function productOut(p) {
   }
   if (p.image && !images.includes(p.image)) images.unshift(p.image);
   const prices = activeVariants.map((v) => v.price);
-  const rev = db.prepare("SELECT COUNT(*) AS c, COALESCE(AVG(rating),0) AS avg FROM reviews WHERE product_id = ? AND status = 'approved'").get(p.id);
+  const rev = pre?.reviews ? (pre.reviews.get(p.id) || { c: 0, avg: 0 }) : db.prepare("SELECT COUNT(*) AS c, COALESCE(AVG(rating),0) AS avg FROM reviews WHERE product_id = ? AND status = 'approved'").get(p.id);
   return {
     id: p.id,
     name: p.name,
@@ -469,11 +472,63 @@ function orderOut(order) {
   return out;
 }
 
-// ---------- middleware ----------
+// ---------- compression (Brotli / gzip) ----------
+app.use((req, res, next) => {
+  const accept = String(req.headers['accept-encoding'] || '');
+  let enc = null;
+  if (/\bbr\b/.test(accept)) enc = 'br';
+  else if (/\bgzip\b/.test(accept)) enc = 'gzip';
+  if (!enc) return next();
+  const origWrite = res.write.bind(res);
+  const origEnd = res.end.bind(res);
+  let stream = null;
+  let started = false;
+  function start() {
+    if (started) return;
+    started = true;
+    const ct = String(res.getHeader('Content-Type') || '');
+    const compressible = /text|json|javascript|xml|svg|css|html|font/.test(ct);
+    if (!compressible || res.statusCode === 204 || res.statusCode === 304) {
+      stream = null;
+      return;
+    }
+    res.setHeader('Content-Encoding', enc);
+    res.removeHeader('Content-Length');
+    res.setHeader('Vary', 'Accept-Encoding');
+    stream = enc === 'br' ? zlib.createBrotliCompress({ params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } }) : zlib.createGzip({ level: 6 });
+    stream.on('data', (chunk) => origWrite(chunk));
+    stream.on('end', () => origEnd());
+    stream.on('error', () => { try { origEnd(); } catch {} });
+  }
+  res.write = function (chunk, encoding2, cb) {
+    if (!started) start();
+    if (stream) return stream.write(chunk, encoding2, cb);
+    return origWrite(chunk, encoding2, cb);
+  };
+  res.end = function (chunk, encoding2, cb) {
+    if (!started) start();
+    if (stream) {
+      if (chunk) stream.end(chunk, encoding2, cb);
+      else stream.end();
+      return res;
+    }
+    return origEnd(chunk, encoding2, cb);
+  };
+  next();
+});
+
+// ---------- security headers ----------
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  const proto = req.headers['x-forwarded-proto'] || (req.secure ? 'https' : 'http');
+  if (proto === 'https') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  const csp = "default-src 'self'; script-src 'self' 'unsafe-inline' https://checkout.razorpay.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+  res.setHeader('Content-Security-Policy', csp);
   loadSession(req, res, false);
   next();
 });
@@ -523,19 +578,46 @@ app.post('/api/webhooks/razorpay', express.raw({ type: '*/*', limit: '200kb' }),
 
 app.use(express.json({ limit: '100kb' }));
 
+// ---------- rate limiting ----------
+const ipOf = (req) => req.ip || req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'anon';
+app.use('/api/auth', rateLimitMiddleware((req) => 'auth:' + ipOf(req), 20, 15 * 60 * 1000));
+app.use('/api/checkout', rateLimitMiddleware((req) => 'checkout:' + ipOf(req), 30, 15 * 60 * 1000));
+app.use('/api/cart', rateLimitMiddleware((req) => 'cart:' + ipOf(req), 120, 60 * 1000));
+app.use('/api/feedback', rateLimitMiddleware((req) => 'fb:' + ipOf(req), 10, 60 * 60 * 1000));
+app.use('/api/support', rateLimitMiddleware((req) => 'sup:' + ipOf(req), 10, 60 * 60 * 1000));
+
+// ---------- health checks ----------
+app.get('/api/health', (req, res) => {
+  try {
+    db.prepare('SELECT 1').get();
+    res.json({ status: 'ok', cache: cacheStats ? cacheStats() : undefined, time: new Date().toISOString() });
+  } catch (e) {
+    res.status(503).json({ status: 'error', error: 'database unavailable' });
+  }
+});
+
 // ---------- public config & catalogue ----------
 app.get('/api/config', (req, res) => {
+  const cached = cacheGet('config:public');
+  if (cached) return res.json(cached);
   const cfg = publicConfig();
   const shop = publicSettings();
   // Settings saved by the owner override the defaults and env values.
   cfg.codLimit = shop.codLimit;
   cfg.online.razorpay = razorpayEnabled();
   cfg.online.upiQr = Boolean(config.upiVpa);
-  res.json({ ...cfg, shop, paymentsAllowed: { cod: true, online: cfg.online.razorpay, upi: cfg.online.upiQr } });
+  const payload = { ...cfg, shop, paymentsAllowed: { cod: true, online: cfg.online.razorpay, upi: cfg.online.upiQr } };
+  cacheSet('config:public', payload, 30000);
+  res.json(payload);
 });
 
 app.get('/api/categories', (req, res) => {
-  res.json(db.prepare('SELECT id, name, slug FROM categories ORDER BY name').all());
+  const ck = 'categories:all';
+  const cached = cacheGet(ck);
+  if (cached) return res.json(cached);
+  const rows = db.prepare('SELECT id, name, slug FROM categories ORDER BY name').all();
+  cacheSet(ck, rows, 300000);
+  res.json(rows);
 });
 
 app.get('/api/products', (req, res) => {
@@ -543,34 +625,79 @@ app.get('/api/products', (req, res) => {
   const category = String(req.query.category || '').trim();
   const sort = String(req.query.sort || '').trim();
   const inStockOnly = req.query.in_stock === '1';
-  let rows = db.prepare('SELECT * FROM products WHERE active = 1 ORDER BY id').all();
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 0));
+  const cacheKey = `products:list:${q}|${category}|${sort}|${inStockOnly}|${page}|${limit}`;
+  const cached = cacheGet(cacheKey);
+  if (cached) return res.json(cached);
+
+  // Server-side filtering to avoid loading everything then filtering in JS.
+  let sql = 'SELECT * FROM products WHERE active = 1 AND archived = 0';
+  const p2 = [];
   if (category) {
     const cat = db.prepare('SELECT id FROM categories WHERE slug = ?').get(category);
-    rows = cat ? rows.filter((p) => p.category_id === cat.id) : [];
+    if (!cat) { res.json([]); return; }
+    sql += ' AND category_id = ?';
+    p2.push(cat.id);
   }
   if (q) {
-    const needle = q.toLowerCase();
-    rows = rows.filter(
-      (p) =>
-        p.name.toLowerCase().includes(needle) ||
-        p.description.toLowerCase().includes(needle) ||
-        (db.prepare('SELECT name FROM categories WHERE id = ?').get(p.category_id)?.name || '').toLowerCase().includes(needle)
-    );
-    logActivity(req, 'search', { query: q.slice(0, 100), meta: { results: rows.length } });
+    const needle = `%${q.toLowerCase()}%`;
+    sql += ' AND (LOWER(name) LIKE ? OR LOWER(description) LIKE ? OR LOWER(brand) LIKE ? OR LOWER(model) LIKE ? OR LOWER(capacity) LIKE ? OR LOWER(sku) LIKE ? OR category_id IN (SELECT id FROM categories WHERE LOWER(name) LIKE ?))';
+    p2.push(needle, needle, needle, needle, needle, needle, needle);
+    logActivity(req, 'search', { query: q.slice(0, 100) });
   }
-  let out = rows.map(productOut).filter((p) => p.variants.some((v) => v.active));
+  sql += ' ORDER BY id';
+  let rows = db.prepare(sql).all(...p2);
+
+  // Batch-load related data to avoid N+1 queries (one query each instead of per product).
+  const pre = { variants: new Map(), categories: new Map(), reviews: new Map() };
+  if (rows.length) {
+    const ids = rows.map((r) => r.id);
+    const ph = ids.map(() => '?').join(',');
+    for (const v of db.prepare(`SELECT id, product_id, label, price, mrp, stock, active, sku, image, cod_allowed, low_stock_limit FROM variants WHERE product_id IN (${ph}) ORDER BY id`).all(...ids)) {
+      if (!pre.variants.has(v.product_id)) pre.variants.set(v.product_id, []);
+      pre.variants.get(v.product_id).push(v);
+    }
+    const cats = db.prepare('SELECT id, name, slug FROM categories').all();
+    for (const c of cats) pre.categories.set(c.id, c);
+    for (const r of db.prepare(`SELECT product_id, COUNT(*) AS c, COALESCE(AVG(rating),0) AS avg FROM reviews WHERE status = 'approved' AND product_id IN (${ph}) GROUP BY product_id`).all(...ids)) {
+      pre.reviews.set(r.product_id, { c: r.c, avg: r.avg });
+    }
+  }
+  const preFor = (pid) => ({
+    variants: pre.variants.get(pid) || [],
+    categories: pre.categories,
+    reviews: pre.reviews,
+  });
+
+  let out = rows.map((p) => productOut(p, preFor(p.id))).filter((p) => p.variants.some((v) => v.active));
   if (inStockOnly) out = out.filter((p) => p.variants.some((v) => v.active && v.in_stock));
   if (sort === 'price_asc') out.sort((a, b) => (a.price || 0) - (b.price || 0));
   else if (sort === 'price_desc') out.sort((a, b) => (b.price || 0) - (a.price || 0));
   else if (sort === 'name') out.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+
+  // Optional pagination. When limit is provided, return a paginated envelope; otherwise return array (back-compat).
+  if (limit > 0) {
+    const total = out.length;
+    const start = (page - 1) * limit;
+    const items = out.slice(start, start + limit);
+    const payload = { items, total, page, limit, pages: Math.ceil(total / limit) };
+    cacheSet(cacheKey, payload, 30000);
+    return res.json(payload);
+  }
+  cacheSet(cacheKey, out, 30000);
   res.json(out);
 });
 
 app.get('/api/products/:id', (req, res) => {
   const id = Number(req.params.id);
+  const ck = `product:${id}`;
+  const cached = cacheGet(ck);
+  if (cached) { logActivity(req, 'product_view', { productId: id }); return res.json(cached); }
   const p = db.prepare('SELECT * FROM products WHERE id = ? AND active = 1').get(id);
   if (!p) return res.status(404).json({ error: 'Product not found.' });
   const out = productOut(p);
+  cacheSet(ck, out, 60000);
   logActivity(req, 'product_view', { productId: p.id });
   res.json(out);
 });
@@ -908,6 +1035,7 @@ app.post('/api/checkout', async (req, res) => {
   // Clear the cart after the order is safely stored
   db.prepare('DELETE FROM cart_items WHERE owner_key = ?').run(key);
   db.prepare('UPDATE carts SET coupon_code = NULL WHERE owner_key = ?').run(key);
+  cacheInvalidateProducts();
   const order = getOrder(orderNo);
   logActivity(req, 'order_completed', { meta: { order_no: orderNo, payment_method: method, total: order.total }, orderId: order.id });
 
@@ -1032,6 +1160,17 @@ function rateLimit(key, max, windowMs) {
   list.push(now);
   rateBuckets.set(key, list);
   return true;
+}
+
+function rateLimitMiddleware(keyFn, max, windowMs) {
+  return (req, res, next) => {
+    const key = keyFn(req);
+    if (!rateLimit(key, max, windowMs)) {
+      res.setHeader('Retry-After', String(Math.ceil(windowMs / 1000)));
+      return res.status(429).json({ error: 'Too many requests. Please try again later.' });
+    }
+    next();
+  };
 }
 
 function orderAccess(req, res, order, phoneParam) {
@@ -1221,7 +1360,7 @@ app.post('/api/products/:id/reviews', (req, res) => {
 });
 
 // Image upload for review photos and support screenshots (customers)
-app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '7d', immutable: true }));
+app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '7d', immutable: true, etag: true, lastModified: true }));
 
 // ---------- private owner admin (separate router) ----------
 app.use('/api/admin', adminRouter);
@@ -1230,7 +1369,21 @@ app.get('/owner/{*splat}', (req, res) => res.sendFile(path.join(__dirname, 'publ
 
 // ---------- static files & errors ----------
 app.use('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
-app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
+app.use(express.static(path.join(__dirname, 'public'), {
+  extensions: ['html'],
+  maxAge: '1d',
+  etag: true,
+  lastModified: true,
+  setHeaders: (res, filePath) => {
+    if (/\.(html?)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'no-cache');
+    } else if (/\.(css|js|svg|woff2?|ttf|eot)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+    } else if (/\.(png|jpe?g|webp|gif|ico|mp4|webm)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
+    }
+  },
+}));
 
 app.use((req, res) => {
   if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Not found.' });

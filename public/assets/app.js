@@ -14,6 +14,7 @@ window.JU = (function () {
 
   async function api(path, options) {
     const opts = Object.assign({ method: "GET", credentials: "same-origin" }, options || {});
+    if (options && options.signal) opts.signal = options.signal;
     opts.headers = Object.assign({ Accept: "application/json" }, opts.headers || {});
     if (opts.body && typeof opts.body !== "string") {
       opts.headers["Content-Type"] = "application/json";

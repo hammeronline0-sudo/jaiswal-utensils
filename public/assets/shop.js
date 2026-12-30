@@ -26,7 +26,7 @@
     });
   }
 
-  async function loadProducts() {
+  async function loadProducts(signal) {
     var status = $("shop-status");
     status.hidden = false;
     status.textContent = "Loading products...";
@@ -36,11 +36,14 @@
       if (state.category) params.set("category", state.category);
       if (state.sort) params.set("sort", state.sort);
       if (state.inStock) params.set("in_stock", "1");
-      var list = await JU.api("/api/products" + (params.toString() ? "?" + params.toString() : ""));
+      var opts = signal ? { signal: signal } : undefined;
+      var data = await JU.api("/api/products" + (params.toString() ? "?" + params.toString() : ""), opts);
+      var list = Array.isArray(data) ? data : (data && data.items) || [];
       renderProducts(list);
       status.textContent = list.length ? "" : "No products found" + (state.q ? ' for "' + state.q + '"' : "") + ".";
       status.hidden = list.length > 0;
     } catch (e) {
+      if (e && e.name === 'AbortError') return;
       status.textContent = e.message;
     }
   }
@@ -59,7 +62,7 @@
         var off = v && v.mrp > v.price ? Math.round(((v.mrp - v.price) / v.mrp) * 100) : 0;
         return (
           '<a class="product-card" href="product.html?id=' + p.id + '">' +
-          '<div class="card-img"><img src="' + JU.escapeHtml(p.image) + '" alt="' + JU.escapeHtml(p.name) + '" loading="lazy"></div>' +
+          '<div class="card-img"><img src="' + JU.escapeHtml(p.image) + '" alt="' + JU.escapeHtml(p.name) + '" loading="lazy" decoding="async" width="400" height="400"></div>' +
           '<div class="card-body">' +
           (p.category ? '<span class="card-cat">' + JU.escapeHtml(p.category.name) + '</span>' : "") +
           (p.new_arrival ? '<span class="off-badge" style="background:#7c3aed">NEW</span> ' : "") +
@@ -77,14 +80,33 @@
       .join("");
   }
 
+  let searchTimer = null;
+  let searchAbort = null;
+  function scheduleSearch() {
+    if (searchTimer) clearTimeout(searchTimer);
+    searchTimer = setTimeout(function () {
+      var val = $("search-input").value.trim();
+      if (val.length === 1) return; // minimum query length
+      state.q = val;
+      if (searchAbort) try { searchAbort.abort(); } catch (e) {}
+      searchAbort = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      loadProducts(searchAbort ? searchAbort.signal : null);
+    }, 300);
+  }
   function doSearch() {
+    if (searchTimer) clearTimeout(searchTimer);
     state.q = $("search-input").value.trim();
-    loadProducts();
+    if (searchAbort) try { searchAbort.abort(); } catch (e) {}
+    searchAbort = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    loadProducts(searchAbort ? searchAbort.signal : null);
   }
 
   $("search-btn").addEventListener("click", doSearch);
   $("sort-select").addEventListener("change", function () { state.sort = $("sort-select").value; loadProducts(); });
   $("in-stock-only").addEventListener("change", function () { state.inStock = $("in-stock-only").checked; loadProducts(); });
+  $("search-input").addEventListener("input", function () {
+    scheduleSearch();
+  });
   $("search-input").addEventListener("keydown", function (e) {
     if (e.key === "Enter") {
       e.preventDefault();
@@ -115,7 +137,7 @@
       var off = v && v.mrp > v.price ? Math.round(((v.mrp - v.price) / v.mrp) * 100) : 0;
       return (
         '<a class="product-card" href="product.html?id=' + p.id + '">' +
-        '<div class="card-img"><img src="' + JU.escapeHtml(p.image) + '" alt="' + JU.escapeHtml(p.name) + '" loading="lazy"></div>' +
+        '<div class="card-img"><img src="' + JU.escapeHtml(p.image) + '" alt="' + JU.escapeHtml(p.name) + '" loading="lazy" decoding="async" width="400" height="400"></div>' +
         '<div class="card-body">' +
         (p.category ? '<span class="card-cat">' + JU.escapeHtml(p.category.name) + '</span>' : "") +
         (p.new_arrival ? '<span class="off-badge" style="background:#7c3aed">NEW</span> ' : "") +

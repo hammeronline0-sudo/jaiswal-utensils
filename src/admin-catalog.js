@@ -4,6 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import multer from 'multer';
 import { db, nowIso, DB_PATH } from './db.js';
+import { cacheInvalidateProducts } from './cache.js';
 import { config, sendEmail, razorpayEnabled } from './services.js';
 import { getSettings, saveSettings, notifyOwner, audit, hashPassword, verifyPassword, nextRefNo } from './store.js';
 import { uploadMedia } from './uploads.js';
@@ -111,6 +112,7 @@ catalogRouter.post('/products', requirePerm('products'), (req, res) => {
       v.cod_allowed === null || v.cod_allowed === undefined ? null : (v.cod_allowed ? 1 : 0), Number(v.low_stock_limit ?? 2)
     );
   }
+  cacheInvalidateProducts();
   audit(req.admin.email, req.admin.role, 'product_create', { id, name: d.name });
   res.status(201).json(productOut(db.prepare('SELECT * FROM products WHERE id = ?').get(id)));
 });
@@ -156,6 +158,7 @@ catalogRouter.patch('/products/:id', requirePerm('products'), (req, res) => {
       if (!incomingIds.includes(vid)) db.prepare('UPDATE variants SET active = 0 WHERE id = ?').run(vid);
     }
   }
+  cacheInvalidateProducts();
   audit(req.admin.email, req.admin.role, 'product_update', { id, fields });
   res.json(productOut(db.prepare('SELECT * FROM products WHERE id = ?').get(id)));
 });
@@ -176,6 +179,7 @@ catalogRouter.post('/products/:id/duplicate', requirePerm('products'), (req, res
       newId, v.label, v.price, v.mrp, v.stock, v.sku, v.image, v.cod_allowed, v.low_stock_limit
     );
   }
+  cacheInvalidateProducts();
   audit(req.admin.email, req.admin.role, 'product_duplicate', { from: id, to: newId });
   res.status(201).json(productOut(db.prepare('SELECT * FROM products WHERE id = ?').get(newId)));
 });
@@ -184,6 +188,7 @@ catalogRouter.post('/products/:id/archive', requirePerm('products'), (req, res) 
   const id = Number(req.params.id);
   db.prepare('UPDATE products SET archived = 1, active = 0, updated_at = ? WHERE id = ?').run(nowIso(), id);
   db.prepare('UPDATE variants SET active = 0 WHERE product_id = ?').run(id);
+  cacheInvalidateProducts();
   audit(req.admin.email, req.admin.role, 'product_archive', { id });
   res.json({ ok: true });
 });
@@ -191,6 +196,7 @@ catalogRouter.post('/products/:id/archive', requirePerm('products'), (req, res) 
 catalogRouter.post('/products/:id/restore', requirePerm('products'), (req, res) => {
   const id = Number(req.params.id);
   db.prepare('UPDATE products SET archived = 0, active = 1, updated_at = ? WHERE id = ?').run(nowIso(), id);
+  cacheInvalidateProducts();
   audit(req.admin.email, req.admin.role, 'product_restore', { id });
   res.json({ ok: true });
 });
@@ -206,6 +212,7 @@ catalogRouter.post('/categories', requirePerm('products'), (req, res) => {
   if (name.length < 2) return res.status(400).json({ error: 'Category name is required.' });
   const slug = slugify(name);
   const info = db.prepare('INSERT INTO categories (name, slug, parent_id) VALUES (?, ?, ?)').run(name, slug, req.body?.parent_id ? Number(req.body.parent_id) : null);
+  cacheInvalidateProducts();
   audit(req.admin.email, req.admin.role, 'category_create', { id: info.lastInsertRowid, name });
   res.status(201).json(db.prepare('SELECT * FROM categories WHERE id = ?').get(Number(info.lastInsertRowid)));
 });
@@ -216,6 +223,7 @@ catalogRouter.patch('/categories/:id', requirePerm('products'), (req, res) => {
   const parentId = req.body?.parent_id !== undefined ? (req.body.parent_id ? Number(req.body.parent_id) : null) : undefined;
   if (name) db.prepare('UPDATE categories SET name = ? WHERE id = ?').run(name, id);
   if (parentId !== undefined) db.prepare('UPDATE categories SET parent_id = ? WHERE id = ?').run(parentId, id);
+  cacheInvalidateProducts();
   audit(req.admin.email, req.admin.role, 'category_update', { id });
   res.json(db.prepare('SELECT * FROM categories WHERE id = ?').get(id));
 });
@@ -225,6 +233,7 @@ catalogRouter.delete('/categories/:id', requirePerm('products'), (req, res) => {
   const count = db.prepare('SELECT COUNT(*) AS c FROM products WHERE category_id = ?').get(id).c;
   if (count > 0) return res.status(400).json({ error: 'Move or delete the products in this category first.' });
   db.prepare('DELETE FROM categories WHERE id = ?').run(id);
+  cacheInvalidateProducts();
   audit(req.admin.email, req.admin.role, 'category_delete', { id });
   res.json({ ok: true });
 });
@@ -252,6 +261,7 @@ catalogRouter.post('/inventory/adjust', requirePerm('inventory'), (req, res) => 
   if (!v) return res.status(404).json({ error: 'Variant not found.' });
   const delta = mode === 'set' ? value - (v.stock ?? 0) : value;
   adjustStock(variantId, delta, type, reason, { adminEmail: req.admin.email });
+  cacheInvalidateProducts();
   audit(req.admin.email, req.admin.role, 'stock_adjust', { variant_id: variantId, mode, value, delta, type, reason });
   res.json({ ok: true, variant: db.prepare('SELECT v.*, p.name FROM variants v JOIN products p ON p.id = v.product_id WHERE v.id = ?').get(variantId) });
 });
@@ -291,7 +301,8 @@ catalogRouter.post('/coupons', requirePerm('offers'), (req, res) => {
       `INSERT INTO coupons (code, type, value, min_order, max_discount, active, expires_at, scope, scope_id, starts_at, usage_limit, used_count)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`
     ).run(code, type, value, minOrder, maxDiscount, active, expiresAt, scope, scopeId, startsAt, usageLimit);
-    audit(req.admin.email, req.admin.role, 'coupon_create', { id: info.lastInsertRowid, code });
+    cacheInvalidateProducts();
+  audit(req.admin.email, req.admin.role, 'coupon_create', { id: info.lastInsertRowid, code });
     res.status(201).json(db.prepare('SELECT * FROM coupons WHERE id = ?').get(Number(info.lastInsertRowid)));
   } catch (err) {
     res.status(400).json({ error: 'Coupon code already exists.' });
@@ -318,6 +329,7 @@ catalogRouter.patch('/coupons/:id', requirePerm('offers'), (req, res) => {
   if (fields.length) {
     db.prepare('UPDATE coupons SET ' + fields.join(', ') + ', updated_at = ? WHERE id = ?').run(...vals, nowIso(), id);
   }
+  cacheInvalidateProducts();
   audit(req.admin.email, req.admin.role, 'coupon_update', { id });
   res.json(db.prepare('SELECT * FROM coupons WHERE id = ?').get(id));
 });
@@ -325,6 +337,7 @@ catalogRouter.patch('/coupons/:id', requirePerm('offers'), (req, res) => {
 catalogRouter.delete('/coupons/:id', requirePerm('offers'), (req, res) => {
   const id = Number(req.params.id);
   db.prepare('UPDATE coupons SET active = 0 WHERE id = ?').run(id);
+  cacheInvalidateProducts();
   audit(req.admin.email, req.admin.role, 'coupon_deactivate', { id });
   res.json({ ok: true });
 });
@@ -361,6 +374,7 @@ catalogRouter.post('/customers/:id/notes', requirePerm('customers'), (req, res) 
   const note = String(req.body?.note || '').trim();
   if (note.length < 2) return res.status(400).json({ error: 'Note is too short.' });
   db.prepare('INSERT INTO customer_notes (customer_id, note, admin_email, created_at) VALUES (?, ?, ?, ?)').run(id, note.slice(0, 2000), req.admin.email, nowIso());
+  cacheInvalidateProducts();
   audit(req.admin.email, req.admin.role, 'customer_note', { customer_id: id });
   res.status(201).json({ ok: true });
 });
@@ -392,12 +406,14 @@ catalogRouter.patch('/reviews/:id', requirePerm('reviews'), (req, res) => {
   const status = String(req.body?.status || '');
   if (!['pending', 'approved', 'rejected'].includes(status)) return res.status(400).json({ error: 'Unknown status.' });
   db.prepare('UPDATE reviews SET status = ?, moderated_by = ?, moderated_at = ? WHERE id = ?').run(status, req.admin.email, nowIso(), id);
+  cacheInvalidateProducts();
   audit(req.admin.email, req.admin.role, 'review_moderate', { id, status });
   res.json(db.prepare('SELECT * FROM reviews WHERE id = ?').get(id));
 });
 
 catalogRouter.delete('/reviews/:id', requirePerm('reviews'), (req, res) => {
   db.prepare('DELETE FROM reviews WHERE id = ?').run(Number(req.params.id));
+  cacheInvalidateProducts();
   audit(req.admin.email, req.admin.role, 'review_delete', { id: Number(req.params.id) });
   res.json({ ok: true });
 });
@@ -420,6 +436,7 @@ catalogRouter.patch('/feedback/:id', requirePerm('feedback'), (req, res) => {
   const status = String(req.body?.status || '');
   if (!['new', 'reviewed'].includes(status)) return res.status(400).json({ error: 'Unknown status.' });
   db.prepare('UPDATE feedback SET status = ? WHERE id = ?').run(status, id);
+  cacheInvalidateProducts();
   audit(req.admin.email, req.admin.role, 'feedback_update', { id, status });
   res.json(db.prepare('SELECT * FROM feedback WHERE id = ?').get(id));
 });
@@ -444,6 +461,7 @@ catalogRouter.patch('/support/:id', requirePerm('requests'), (req, res) => {
   if (!['open', 'in_progress', 'resolved'].includes(status)) return res.status(400).json({ error: 'Unknown status.' });
   const note = req.body?.internal_note !== undefined ? String(req.body.internal_note || '').slice(0, 1000) : r.internal_note;
   db.prepare('UPDATE support_requests SET status = ?, internal_note = ?, updated_at = ? WHERE id = ?').run(status, note, nowIso(), id);
+  cacheInvalidateProducts();
   audit(req.admin.email, req.admin.role, 'support_update', { id, status });
   res.json(db.prepare('SELECT * FROM support_requests WHERE id = ?').get(id));
 });
@@ -485,6 +503,7 @@ catalogRouter.put('/templates/:key', requirePerm('templates'), (req, res) => {
   const body = String(req.body?.body || t.body).trim().slice(0, 4000);
   const enabled = req.body?.enabled === undefined ? t.enabled : (req.body.enabled ? 1 : 0);
   db.prepare('UPDATE templates SET subject = ?, body = ?, enabled = ?, updated_at = ? WHERE key = ?').run(subject, body, enabled, nowIso(), key);
+  cacheInvalidateProducts();
   audit(req.admin.email, req.admin.role, 'template_update', { key, enabled });
   res.json(db.prepare('SELECT * FROM templates WHERE key = ?').get(key));
 });
@@ -507,7 +526,8 @@ catalogRouter.put('/settings', requirePerm('settings'), (req, res) => {
   if (req.admin.role !== 'owner') return res.status(403).json({ error: 'Only the owner can change settings.' });
   try {
     const updated = saveSettings(req.body?.values || {}, req.admin.email);
-    audit(req.admin.email, req.admin.role, 'settings_update', { keys: Object.keys(req.body?.values || {}) });
+    cacheInvalidateProducts();
+  audit(req.admin.email, req.admin.role, 'settings_update', { keys: Object.keys(req.body?.values || {}) });
     res.json({ ok: true, settings: updated });
   } catch (err) {
     res.status(400).json({ error: String(err.message || err) });
@@ -523,7 +543,8 @@ catalogRouter.post('/settings/rollback', requirePerm('settings'), (req, res) => 
   try { snap = JSON.parse(row.snapshot); } catch { return res.status(400).json({ error: 'Could not read the saved settings.' }); }
   try {
     const updated = saveSettings(snap, req.admin.email);
-    audit(req.admin.email, req.admin.role, 'settings_rollback', { history_id: id });
+    cacheInvalidateProducts();
+  audit(req.admin.email, req.admin.role, 'settings_rollback', { history_id: id });
     res.json({ ok: true, settings: updated });
   } catch (err) {
     res.status(400).json({ error: String(err.message || err) });
@@ -548,7 +569,8 @@ catalogRouter.post('/staff', requirePerm('staff'), (req, res) => {
   if (role === 'owner') return res.status(400).json({ error: 'Owner accounts cannot be created from this screen.' });
   try {
     const info = db.prepare('INSERT INTO admin_users (email, name, password_hash, role, active) VALUES (?, ?, ?, ?, 1)').run(email, name || 'Staff', hashPassword(password), role);
-    audit(req.admin.email, req.admin.role, 'staff_create', { id: info.lastInsertRowid, email, role });
+    cacheInvalidateProducts();
+  audit(req.admin.email, req.admin.role, 'staff_create', { id: info.lastInsertRowid, email, role });
     res.status(201).json(db.prepare('SELECT id, email, name, role, active, created_at FROM admin_users WHERE id = ?').get(Number(info.lastInsertRowid)));
   } catch (err) {
     res.status(400).json({ error: 'An account with this email already exists.' });
@@ -570,6 +592,7 @@ catalogRouter.patch('/staff/:id', requirePerm('staff'), (req, res) => {
     db.prepare('UPDATE admin_users SET password_hash = ? WHERE id = ?').run(hashPassword(pw), id);
   }
   if (req.body?.active === false && u.id === req.admin.id) return res.status(400).json({ error: 'You cannot deactivate your own account.' });
+  cacheInvalidateProducts();
   audit(req.admin.email, req.admin.role, 'staff_update', { id });
   res.json(db.prepare('SELECT id, email, name, role, active, created_at, last_login_at FROM admin_users WHERE id = ?').get(id));
 });
@@ -583,6 +606,7 @@ catalogRouter.delete('/staff/:id', requirePerm('staff'), (req, res) => {
   if (u.id === req.admin.id) return res.status(400).json({ error: 'You cannot remove your own account.' });
   db.prepare('DELETE FROM admin_users WHERE id = ?').run(id);
   db.prepare('DELETE FROM sessions WHERE admin_user_id = ?').run(id);
+  cacheInvalidateProducts();
   audit(req.admin.email, req.admin.role, 'staff_delete', { id, email: u.email });
   res.json({ ok: true });
 });
@@ -601,6 +625,7 @@ catalogRouter.get('/sessions', requirePerm('settings'), (req, res) => {
 catalogRouter.delete('/sessions/:id', requirePerm('settings'), (req, res) => {
   if (req.admin.role !== 'owner') return res.status(403).json({ error: 'Only the owner can end sessions.' });
   db.prepare('DELETE FROM sessions WHERE id = ?').run(req.params.id);
+  cacheInvalidateProducts();
   audit(req.admin.email, req.admin.role, 'session_end', { session: req.params.id });
   res.json({ ok: true });
 });

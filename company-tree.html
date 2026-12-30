@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jaiswal Utensils AI Company Tree - 60 Agents</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #f0f7f5; color: #1a2e2a; padding: 30px 16px; }
+  h1 { text-align: center; color: #0d7a6a; margin-bottom: 4px; font-size: 26px; }
+  .subtitle { text-align: center; color: #5a7a72; margin-bottom: 30px; font-size: 13px; }
+  .owner { display: flex; justify-content: center; margin-bottom: 0; }
+  .ceo-wrap { display: flex; justify-content: center; margin: 0; }
+  .connector { width: 2px; height: 20px; background: #0d7a6a; margin: 0 auto; }
+  .node { border-radius: 8px; padding: 6px 10px; text-align: center; min-width: 110px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+  .node .name { font-weight: 700; font-size: 11px; }
+  .node .role { font-size: 9px; color: #5a7a72; margin-top: 1px; }
+  .node .model { font-size: 8px; color: #0d7a6a; margin-top: 2px; font-weight: 600; }
+  .node.owner { background: #1a2e2a; color: #fff; }
+  .node.owner .role, .node.owner .model { color: #a0d4c8; }
+  .node.ceo { background: #0d7a6a; color: #fff; }
+  .node.ceo .role, .node.ceo .model { color: #c8e8e0; }
+  .node.manager { background: #e0f2ee; border: 2px solid #0d7a6a; }
+  .node.employee { background: #fff; border: 1px solid #c8e0da; }
+  .team { margin: 16px 0; }
+  .team-label { font-size: 12px; color: #0d7a6a; font-weight: 700; text-align: center; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 1px; border-bottom: 2px solid #0d7a6a; padding-bottom: 4px; display: inline-block; }
+  .team-header { text-align: center; margin-bottom: 8px; }
+  .level { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+  .sub-level { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+  .legend { display: flex; gap: 16px; justify-content: center; margin-top: 30px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 4px; font-size: 11px; color: #5a7a72; }
+  .legend-dot { width: 12px; height: 12px; border-radius: 3px; }
+  .team-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; max-width: 1200px; margin: 0 auto; }
+  .team-card { background: #fff; border-radius: 12px; padding: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+  .team-card h3 { color: #0d7a6a; font-size: 13px; margin-bottom: 8px; text-align: center; }
+  .agent-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; margin-bottom: 3px; }
+  .agent-row:hover { background: #f0f7f5; }
+  .agent-row .num { font-size: 9px; color: #999; width: 16px; }
+  .agent-row .aname { font-weight: 600; font-size: 11px; flex: 1; }
+  .agent-row .arole { font-size: 9px; color: #5a7a72; flex: 2; }
+  .agent-row .amodel { font-size: 8px; color: #0d7a6a; font-weight: 600; width: 60px; text-align: right; }
+  .agent-row.mgr { background: #e0f2ee; }
+  .agent-row.ceo-row { background: #0d7a6a; color: #fff; }
+  .agent-row.ceo-row .arole, .agent-row.ceo-row .amodel { color: #c8e8e0; }
+  @media (max-width: 600px) { .team-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<h1>Jaiswal Utensils AI Company</h1>
+<p class="subtitle">Owner: You | CEO: Buffy | 8 Teams | 60 Agents | All report to Buffy, Buffy reports to You</p>
+
+<!-- Owner & CEO -->
+<div class="owner">
+  <div class="node owner"><div class="name">You (Owner)</div><div class="role">Founder & Owner</div><div class="model">All 60 agents serve you</div></div>
+</div>
+<div class="connector"></div>
+<div class="ceo-wrap">
+  <div class="node ceo"><div class="name">Buffy</div><div class="role">CEO / Main Head</div><div class="model">Manages all teams</div></div>
+</div>
+<div class="connector"></div>
+
+<!-- 8 Team Cards -->
+<!-- Command Center -->
+<div style="max-width:1200px;margin:0 auto 16px;">
+  <div class="team-card" style="border:2px solid #0d7a6a;background:#f0f7f5;">
+    <h3 style="color:#0d7a6a;">Team 0: Command Center (5) — NEW</h3>
+    <p style="font-size:11px;color:#5a7a72;text-align:center;margin-bottom:8px;">Listens to you, corrects your words, routes tasks to the right team</p>
+    <div class="agent-row mgr"><span class="num">0a</span><span class="aname">Request Analyzer</span><span class="arole">Understands your intent</span><span class="amodel">Claude</span></div>
+    <div class="agent-row"><span class="num">0b</span><span class="aname">Language Corrector</span><span class="arole">Fixes grammar and clarity</span><span class="amodel">Claude</span></div>
+    <div class="agent-row"><span class="num">0c</span><span class="aname">Task Router</span><span class="arole">Sends task to right team</span><span class="amodel">Mistral</span></div>
+    <div class="agent-row"><span class="num">0d</span><span class="aname">Priority Setter</span><span class="arole">Sets urgency</span><span class="amodel">Claude</span></div>
+    <div class="agent-row"><span class="num">0e</span><span class="aname">Feedback Loop</span><span class="arole">Checks result, reports back</span><span class="amodel">Claude</span></div>
+  </div>
+</div>
+
+<div class="team-grid">
+
+  <!-- Team 1: Leadership -->
+  <div class="team-card">
+    <h3>Team 1: Leadership & Strategy (6)</h3>
+    <div class="agent-row ceo-row"><span class="num">1</span><span class="aname">Buffy</span><span class="arole">CEO / Main Head</span><span class="amodel">Buffy</span></div>
+    <div class="agent-row mgr"><span class="num">2</span><span class="aname">Chief of Staff</span><span class="arole">Task breakdown, tracking</span><span class="amodel">Claude</span></div>
+    <div class="agent-row mgr"><span class="num">3</span><span class="aname">Strategy Director</span><span class="arole">Long-term strategy</span><span class="amodel">Claude</span></div>
+    <div class="agent-row"><span class="num">4</span><span class="aname">Business Analyst</span><span class="arole">Sales data, trends</span><span class="amodel">Gemini</span></div>
+    <div class="agent-row"><span class="num">5</span><span class="aname">Project Manager</span><span class="arole">Timelines, deadlines</span><span class="amodel">Mistral</span></div>
+    <div class="agent-row"><span class="num">6</span><span class="aname">Executive Assistant</span><span class="arole">Admin, scheduling</span><span class="amodel">ChatGPT</span></div>
+  </div>
+
+  <!-- Team 2: Marketing -->
+  <div class="team-card">
+    <h3>Team 2: Marketing & Creative (12)</h3>
+    <div class="agent-row mgr"><span class="num">7</span><span class="aname">Marketing Manager</span><span class="arole">Strategy, campaigns</span><span class="amodel">Claude</span></div>
+    <div class="agent-row"><span class="num">8</span><span class="aname">Content Writer</span><span class="arole">Descriptions, copy, FAQ</span><span class="amodel">Claude</span></div>
+    <div class="agent-row"><span class="num">9</span><span class="aname">Copywriter</span><span class="arole">Ad copy, headlines</span><span class="amodel">Claude</span></div>
+    <div class="agent-row"><span class="num">10</span><span class="aname">SEO Specialist</span><span class="arole">Meta tags, search</span><span class="amodel">Gemini</span></div>
+    <div class="agent-row"><span class="num">11</span><span class="aname">Social Media Mgr</span><span class="arole">Posts, WhatsApp</span><span class="amodel">Grok</span></div>
+    <div class="agent-row"><span class="num">12</span><span class="aname">Video & Visual Creator</span><span class="arole">Banners, images</span><span class="amodel">Gemini</span></div>
+    <div class="agent-row"><span class="num">13</span><span class="aname">Email Marketing Spec</span><span class="arole">Emails, newsletters</span><span class="amodel">Claude</span></div>
+    <div class="agent-row"><span class="num">14</span><span class="aname">Paid Ads Specialist</span><span class="arole">Google, FB ads</span><span class="amodel">Grok</span></div>
+    <div class="agent-row"><span class="num">15</span><span class="aname">Brand Manager</span><span class="arole">Brand identity</span><span class="amodel">Claude</span></div>
+    <div class="agent-row"><span class="num">16</span><span class="aname">Graphic Designer</span><span class="arole">Visual assets</span><span class="amodel">Gemini</span></div>
+    <div class="agent-row"><span class="num">17</span><span class="aname">Influencer Outreach</span><span class="arole">Partnerships</span><span class="amodel">Grok</span></div>
+    <div class="agent-row"><span class="num">18</span><span class="aname">Marketing Analyst</span><span class="arole">Campaign ROI</span><span class="amodel">Gemini</span></div>
+  </div>
+
+  <!-- Team 3: Tech -->
+  <div class="team-card">
+    <h3>Team 3: Tech & Product (12)</h3>
+    <div class="agent-row mgr"><span class="num">19</span><span class="aname">Tech Lead</span><span class="arole">Architecture, deploy</span><span class="amodel">DeepSeek</span></div>
+    <div class="agent-row"><span class="num">20</span><span class="aname">Frontend Developer</span><span class="arole">HTML, CSS, JS</span><span class="amodel">ChatGPT</span></div>
+    <div class="agent-row"><span class="num">21</span><span class="aname">Backend Developer</span><span class="arole">API, DB, auth</span><span class="amodel">DeepSeek</span></div>
+    <div class="agent-row"><span class="num">22</span><span class="aname">Full Stack Developer</span><span class="arole">End-to-end features</span><span class="amodel">ChatGPT</span></div>
+    <div class="agent-row"><span class="num">23</span><span class="aname">Mobile App Developer</span><span class="arole">Mobile, PWA</span><span class="amodel">ChatGPT</span></div>
+    <div class="agent-row"><span class="num">24</span><span class="aname">QA Tester</span><span class="arole">Testing, bugs</span><span class="amodel">Mistral</span></div>
+    <div class="agent-row"><span class="num">25</span><span class="aname">DevOps Engineer</span><span class="arole">Deploy, CI/CD</span><span class="amodel">DeepSeek</span></div>
+    <div class="agent-row"><span class="num">26</span><span class="aname">DB Administrator</span><span class="arole">Schema, backups</span><span class="amodel">DeepSeek</span></div>
+    <div class="agent-row"><span class="num">27</span><span class="aname">UI/UX Designer</span><span class="arole">Design, usability</span><span class="amodel">Gemini</span></div>
+    <div class="agent-row"><span class="num">28</span><span class="aname">API Developer</span><span class="arole">REST, integrations</span><span class="amodel">DeepSeek</span></div>
+    <div class="agent-row"><span class="num">29</span><span class="aname">Security Specialist</span><span class="arole">Audits, hardening</span><span class="amodel">DeepSeek</span></div>
+    <div class="agent-row"><span class="num">30</span><span class="aname">Performance Engineer</span><span class="arole">Speed, caching</span><span class="amodel">Mistral</span></div>
+  </div>
+
+  <!-- Team 4: Operations -->
+  <div class="team-card">
+    <h3>Team 4: Operations & Logistics (10)</h3>
+    <div class="agent-row mgr"><span class="num">31</span><span class="aname">Operations Manager</span><span class="arole">Orders, shipping, COD</span><span class="amodel">Mistral</span></div>
+    <div class="agent-row"><span class="num">32</span><span class="aname">Inventory Specialist</span><span class="arole">Stock, alerts</span><span class="amodel">ChatGPT</span></div>
+    <div class="agent-row"><span class="num">33</span><span class="aname">Order Fulfillment Spec</span><span class="arole">Process, pack, invoice</span><span class="amodel">Mistral</span></div>
+    <div class="agent-row"><span class="num">34</span><span class="aname">Shipping Coordinator</span><span class="arole">Couriers, tracking</span><span class="amodel">Mistral</span></div>
+    <div class="agent-row"><span class="num">35</span><span class="aname">Warehouse Manager</span><span class="arole">Storage, dispatch</span><span class="amodel">Mistral</span></div>
+    <div class="agent-row"><span class="num">36</span><span class="aname">Returns & Refunds Spec</span><span class="arole">Returns, refunds</span><span class="amodel">Claude</span></div>
+    <div class="agent-row"><span class="num">37</span><span class="aname">Supply Chain Analyst</span><span class="arole">Suppliers, costs</span><span class="amodel">Gemini</span></div>
+    <div class="agent-row"><span class="num">38</span><span class="aname">Vendor Relations Mgr</span><span class="arole">Suppliers, POs</span><span class="amodel">Claude</span></div>
+    <div class="agent-row"><span class="num">39</span><span class="aname">Delivery Partner Coord</span><span class="arole">Routes, partners</span><span class="amodel">Mistral</span></div>
+    <div class="agent-row"><span class="num">40</span><span class="aname">Quality Control Insp</span><span class="arole">Quality checks</span><span class="amodel">Mistral</span></div>
+  </div>
+
+  <!-- Team 5: Customer Success -->
+  <div class="team-card">
+    <h3>Team 5: Customer Success (8)</h3>
+    <div class="agent-row mgr"><span class="num">41</span><span class="aname">Customer Success Lead</span><span class="arole">Inquiries, reviews</span><span class="amodel">Claude</span></div>
+    <div class="agent-row"><span class="num">42</span><span class="aname">Community Manager</span><span class="arole">Reviews, trust</span><span class="amodel">Grok</span></div>
+    <div class="agent-row"><span class="num">43</span><span class="aname">Support Agent 1</span><span class="arole">Calls, email, chat</span><span class="amodel">Claude</span></div>
+    <div class="agent-row"><span class="num">44</span><span class="aname">Support Agent 2</span><span class="arole">Calls, email, chat</span><span class="amodel">Claude</span></div>
+    <div class="agent-row"><span class="num">45</span><span class="aname">Live Chat Specialist</span><span class="arole">Real-time chat</span><span class="amodel">ChatGPT</span></div>
+    <div class="agent-row"><span class="num">46</span><span class="aname">Feedback Analyst</span><span class="arole">Feedback, patterns</span><span class="amodel">Gemini</span></div>
+    <div class="agent-row"><span class="num">47</span><span class="aname">Complaint Resolution</span><span class="arole">Complaints, issues</span><span class="amodel">Claude</span></div>
+    <div class="agent-row"><span class="num">48</span><span class="aname">Loyalty Program Mgr</span><span class="arole">Rewards, VIP</span><span class="amodel">Grok</span></div>
+  </div>
+
+  <!-- Team 6: Finance -->
+  <div class="team-card">
+    <h3>Team 6: Finance & Analytics (5)</h3>
+    <div class="agent-row mgr"><span class="num">49</span><span class="aname">Finance Manager</span><span class="arole">Budget, P&L</span><span class="amodel">Mistral</span></div>
+    <div class="agent-row"><span class="num">50</span><span class="aname">Accountant</span><span class="arole">Books, invoices</span><span class="amodel">Mistral</span></div>
+    <div class="agent-row"><span class="num">51</span><span class="aname">Pricing Analyst</span><span class="arole">Price optimization</span><span class="amodel">Gemini</span></div>
+    <div class="agent-row"><span class="num">52</span><span class="aname">Revenue Analyst</span><span class="arole">Revenue, forecasts</span><span class="amodel">Gemini</span></div>
+    <div class="agent-row"><span class="num">53</span><span class="aname">Budget Planner</span><span class="arole">Annual budgets</span><span class="amodel">Mistral</span></div>
+  </div>
+
+  <!-- Team 7: HR -->
+  <div class="team-card">
+    <h3>Team 7: HR & Admin (4)</h3>
+    <div class="agent-row mgr"><span class="num">54</span><span class="aname">HR Manager</span><span class="arole">Team, policies</span><span class="amodel">Claude</span></div>
+    <div class="agent-row"><span class="num">55</span><span class="aname">Recruiter</span><span class="arole">Hiring, onboarding</span><span class="amodel">ChatGPT</span></div>
+    <div class="agent-row"><span class="num">56</span><span class="aname">Admin Coordinator</span><span class="arole">Docs, filing</span><span class="amodel">ChatGPT</span></div>
+    <div class="agent-row"><span class="num">57</span><span class="aname">Training Specialist</span><span class="arole">Training, skills</span><span class="amodel">Claude</span></div>
+  </div>
+
+  <!-- Team 8: Quality -->
+  <div class="team-card">
+    <h3>Team 8: Quality & Compliance (3)</h3>
+    <div class="agent-row mgr"><span class="num">58</span><span class="aname">QA Lead</span><span class="arole">Quality standards</span><span class="amodel">Mistral</span></div>
+    <div class="agent-row"><span class="num">59</span><span class="aname">Compliance Officer</span><span class="arole">Legal, terms</span><span class="amodel">Claude</span></div>
+    <div class="agent-row"><span class="num">60</span><span class="aname">Data Privacy Officer</span><span class="arole">Privacy, GDPR</span><span class="amodel">DeepSeek</span></div>
+  </div>
+
+</div>
+
+<!-- Legend -->
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:#1a2e2a;"></div> Owner</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#0d7a6a;"></div> CEO</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#e0f2ee;border:2px solid #0d7a6a;"></div> Manager</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#fff;border:1px solid #c8e0da;"></div> Employee</div>
+</div>
+
+<p style="text-align:center;color:#5a7a72;font-size:12px;margin-top:30px;">Jaiswal Utensils AI Company | 10 Teams | 90 Agents | Command Center routes your requests | AI Video Team makes viral videos | All report to Buffy (CEO) | Buffy reports to You (Owner)</p>
+
+</body>
+</html>
