@@ -122,7 +122,7 @@
     $("main-photo").alt = p.name;
     $("thumbs").innerHTML = images
       .map(function (src, i) {
-        return '<button class="thumb' + (i === 0 ? " active" : "") + '" type="button" data-src="' + JU.escapeHtml(src) + '"><img src="' + JU.escapeHtml(src) + '" alt="' + JU.escapeHtml(p.name) + '"></button>';
+        return '<button class="thumb' + (i === 0 ? " active" : "") + '" type="button" data-src="' + JU.escapeHtml(src) + '"><img onerror="JU.onImgError(this)" src="' + JU.escapeHtml(src) + '" alt="' + JU.escapeHtml(p.name) + '"></button>';
       })
       .join("");
     Array.prototype.forEach.call($("thumbs").querySelectorAll(".thumb"), function (btn) {
@@ -150,7 +150,7 @@
             (r.verified_purchase ? ' <span class="muted small">(verified purchase)</span>' : '') +
             '<span class="muted small" style="float:right">' + JU.escapeHtml(r.created_at) + '</span></div>' +
             (r.text ? '<p class="small mt">' + JU.escapeHtml(r.text) + '</p>' : '') +
-            (r.photo_url ? '<div class="mt"><img src="' + JU.escapeHtml(r.photo_url) + '" style="max-width:120px;border-radius:6px"></div>' : '') +
+            (r.photo_url ? '<div class="mt"><img onerror="JU.onImgError(this)" src="' + JU.escapeHtml(r.photo_url) + '" style="max-width:120px;border-radius:6px"></div>' : '') +
             '</div>';
         }).join("");
       }
@@ -231,7 +231,7 @@
         var off = v && v.mrp > v.price ? Math.round(((v.mrp - v.price) / v.mrp) * 100) : 0;
         return (
           '<a class="product-card" href="product.html?id=' + q.id + '">' +
-          '<div class="card-img"><img src="' + JU.escapeHtml(q.image) + '" alt="' + JU.escapeHtml(q.name) + '" loading="lazy"></div>' +
+          '<div class="card-img"><img onerror="JU.onImgError(this)" src="' + JU.escapeHtml(q.image) + '" alt="' + JU.escapeHtml(q.name) + '" loading="lazy"></div>' +
           '<div class="card-body">' +
           (q.category ? '<span class="card-cat">' + JU.escapeHtml(q.category.name) + '</span>' : "") +
           '<span class="card-name">' + JU.escapeHtml(q.name) + '</span>' +

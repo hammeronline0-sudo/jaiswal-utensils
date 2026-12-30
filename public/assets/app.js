@@ -98,6 +98,14 @@ window.JU = (function () {
     return "";
   }
 
+  const IMG_FALLBACK = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400' viewBox='0 0 400 400'%3E%3Crect width='400' height='400' fill='%23f3f4f6'/%3E%3Ctext x='50%25' y='50%25' font-family='sans-serif' font-size='16' fill='%239ca3af' text-anchor='middle' dominant-baseline='middle'%3EImage unavailable%3C/text%3E%3C/svg%3E";
+  function imgFallback() { return IMG_FALLBACK; }
+  function onImgError(img) {
+    if (!img || img.dataset && img.dataset.fallbackApplied) return;
+    if (img.dataset) img.dataset.fallbackApplied = "1";
+    img.src = IMG_FALLBACK;
+  }
+
   function validPhone(phone) {
     return /^[6-9][0-9]{9}$/.test(phone);
   }
@@ -128,5 +136,5 @@ window.JU = (function () {
 
   function clearConfigCache() { configCache = null; }
 
-  return { money, escapeHtml, api, qs, getConfig, clearConfigCache, refreshHeader, statusLabel, statusClass, validPhone, showMsg, clearMsg, toast };
+  return { money, escapeHtml, api, qs, getConfig, clearConfigCache, refreshHeader, statusLabel, statusClass, validPhone, showMsg, clearMsg, toast, imgFallback, onImgError };
 })();

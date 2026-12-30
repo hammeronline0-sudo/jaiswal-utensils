@@ -50,7 +50,6 @@ export function publicConfig() {
     },
     admin: { enabled: adminEnabled() },
     shop: {
-      phone: config.shopPhone,
       email: config.shopEmail,
       address: config.shopAddress,
     },

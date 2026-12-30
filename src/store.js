@@ -94,7 +94,7 @@ const DEFAULT_SETTINGS = {
   terms:
     'By placing an order you agree to give correct delivery details and to pay the confirmed amount. Prices and stock are checked again before the order is accepted. Courier delays are outside our control.',
   shipping_policy:
-    'Delivery is available in Maharajganj and by courier to other places. For courier orders outside Maharajganj we call you to confirm the courier charge before dispatch.',
+    'Delivery is available in Maharajganj and by courier to other places. For courier orders outside Maharajganj we contact you to confirm the courier charge before dispatch.',
 };
 
 export function getSettings() {
@@ -113,7 +113,6 @@ export function publicSettings() {
   const s = getSettings();
   return {
     storeName: s.store_name,
-    phone: s.store_phone,
     whatsapp: s.store_whatsapp,
     email: s.store_email,
     address: s.store_address,

@@ -36,7 +36,7 @@
       options.push({
         value: "online",
         title: "Pay online (UPI, card, netbanking)",
-        desc: "Online payment is being set up. Please use Cash on Delivery for now, or call +91 96215 74734.",
+        desc: "Online payment is being set up. Please use Cash on Delivery for now, or email jaiswalutensils@gmail.com.",
         disabled: true,
       });
     }
@@ -65,7 +65,7 @@
     });
 
     if (!available.length) {
-      var msg = "No payment method is available right now. Please call +91 96215 74734 to order.";
+      var msg = "No payment method is available right now. Please email jaiswalutensils@gmail.com to order.";
       $("place-order").disabled = true;
       $("form-msg").className = "form-msg error";
       $("form-msg").innerHTML = JU.escapeHtml(msg);
@@ -280,7 +280,7 @@
       if (!me.customer) {
         $("login-hint").innerHTML = 'You are checking out as a guest. <a class="link" href="account.html">Log in</a> to save your cart and addresses.';
       } else {
-        $("login-hint").textContent = "Logged in as " + (me.customer.name || me.customer.email || "+91 " + me.customer.phone) + ".";
+        $("login-hint").textContent = "Logged in as " + (me.customer.name || me.customer.email) + ".";
         if (me.customer.phone) $("phone").value = me.customer.phone;
         if (me.customer.name) $("name").value = me.customer.name;
       }

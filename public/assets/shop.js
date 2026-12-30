@@ -62,7 +62,7 @@
         var off = v && v.mrp > v.price ? Math.round(((v.mrp - v.price) / v.mrp) * 100) : 0;
         return (
           '<a class="product-card" href="product.html?id=' + p.id + '">' +
-          '<div class="card-img"><img src="' + JU.escapeHtml(p.image) + '" alt="' + JU.escapeHtml(p.name) + '" loading="lazy" decoding="async" width="400" height="400"></div>' +
+          '<div class="card-img"><img onerror="JU.onImgError(this)" src="' + JU.escapeHtml(p.image) + '" alt="' + JU.escapeHtml(p.name) + '" loading="lazy" decoding="async" width="400" height="400"></div>' +
           '<div class="card-body">' +
           (p.category ? '<span class="card-cat">' + JU.escapeHtml(p.category.name) + '</span>' : "") +
           (p.new_arrival ? '<span class="off-badge" style="background:#7c3aed">NEW</span> ' : "") +
@@ -137,7 +137,7 @@
       var off = v && v.mrp > v.price ? Math.round(((v.mrp - v.price) / v.mrp) * 100) : 0;
       return (
         '<a class="product-card" href="product.html?id=' + p.id + '">' +
-        '<div class="card-img"><img src="' + JU.escapeHtml(p.image) + '" alt="' + JU.escapeHtml(p.name) + '" loading="lazy" decoding="async" width="400" height="400"></div>' +
+        '<div class="card-img"><img onerror="JU.onImgError(this)" src="' + JU.escapeHtml(p.image) + '" alt="' + JU.escapeHtml(p.name) + '" loading="lazy" decoding="async" width="400" height="400"></div>' +
         '<div class="card-body">' +
         (p.category ? '<span class="card-cat">' + JU.escapeHtml(p.category.name) + '</span>' : "") +
         (p.new_arrival ? '<span class="off-badge" style="background:#7c3aed">NEW</span> ' : "") +

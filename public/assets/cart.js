@@ -66,7 +66,7 @@
     } else {
       note.className = "notice warn mt";
       note.innerHTML = "<strong>Cash on Delivery not available:</strong> " + JU.escapeHtml(cod.reason || "not available for this order.") +
-        (cart.online_available ? " You can pay online at checkout." : " Online payment is not set up yet. Please call +91 96215 74734 to order.");
+        (cart.online_available ? " You can pay online at checkout." : " Online payment is not set up yet. Please email jaiswalutensils@gmail.com to order.");
     }
 
     var btn = $("checkout-btn");
