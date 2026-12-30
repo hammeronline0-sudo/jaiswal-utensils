@@ -136,5 +136,19 @@ window.JU = (function () {
 
   function clearConfigCache() { configCache = null; }
 
+  // Back to top button
+  (function () {
+    var btn = document.createElement('button');
+    btn.className = 'back-to-top';
+    btn.setAttribute('aria-label', 'Back to top');
+    btn.innerHTML = '\u2191';
+    btn.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
+    document.body.appendChild(btn);
+    window.addEventListener('scroll', function () {
+      if (window.scrollY > 400) btn.classList.add('visible');
+      else btn.classList.remove('visible');
+    }, { passive: true });
+  })();
+
   return { money, escapeHtml, api, qs, getConfig, clearConfigCache, refreshHeader, statusLabel, statusClass, validPhone, showMsg, clearMsg, toast, imgFallback, onImgError };
 })();

@@ -80,6 +80,21 @@
     if (buyBtn) {
       buyBtn.addEventListener("click", function () { addToCart(true); });
     }
+    // Sticky buy bar on mobile
+    var sticky = document.getElementById('sticky-buy');
+    if (!sticky) {
+      sticky = document.createElement('div');
+      sticky.id = 'sticky-buy';
+      sticky.className = 'sticky-buy-bar';
+      document.body.appendChild(sticky);
+    }
+    sticky.innerHTML = '<span class="sticky-price">' + JU.money(v.price) + '</span>' +
+      '<button class="btn" type="button" id="sticky-add"' + (v.in_stock ? '' : ' disabled') + '>' + (v.in_stock ? 'Add to cart' : 'Out of stock') + '</button>';
+    var stickyAdd = document.getElementById('sticky-add');
+    if (stickyAdd) stickyAdd.addEventListener('click', function () { addToCart(false); });
+    if (v.in_stock) document.body.classList.add('sticky-active');
+    else document.body.classList.remove('sticky-active');
+
     var shareBtn = $("share-btn");
     if (shareBtn) {
       shareBtn.addEventListener("click", function () {

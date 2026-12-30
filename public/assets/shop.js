@@ -28,8 +28,9 @@
 
   async function loadProducts(signal) {
     var status = $("shop-status");
-    status.hidden = false;
-    status.textContent = "Loading products...";
+    status.hidden = true;
+    var grid = $("product-grid");
+    if (grid) grid.innerHTML = '<div class="skeleton-card"><div class="skeleton sk-img"></div><div class="sk-body"><div class="skeleton sk-line wide"></div><div class="skeleton sk-line narrow"></div><div class="skeleton sk-price"></div></div></div>'.repeat(6);
     try {
       var params = new URLSearchParams();
       if (state.q) params.set("q", state.q);
