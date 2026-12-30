@@ -658,6 +658,22 @@ app.delete('/api/cart/coupon', (req, res) => {
   res.json(getCart(key));
 });
 
+app.get('/api/coupons/available', (req, res) => {
+  const now = nowIso();
+  const rows = db
+    .prepare(
+      "SELECT code, type, value, min_order, scope, expires_at, starts_at, usage_limit, used_count FROM coupons WHERE active = 1 AND show_on_site = 1"
+    )
+    .all();
+  const out = rows.filter((c) => {
+    if (c.starts_at && c.starts_at > now) return false;
+    if (c.expires_at && c.expires_at < now) return false;
+    if (c.usage_limit != null && c.used_count >= c.usage_limit) return false;
+    return true;
+  });
+  res.json(out);
+});
+
 // ---------- auth ----------
 app.get('/api/auth/me', (req, res) => {
   const customer = getCustomer(req);

@@ -397,6 +397,7 @@ for (const [c, d] of [
   ['starts_at', 'TEXT'],
   ['usage_limit', 'INTEGER'],
   ['used_count', 'INTEGER NOT NULL DEFAULT 0'],
+  ['show_on_site', 'INTEGER NOT NULL DEFAULT 0'],
 ]) addColumn('coupons', c, d);
 addColumn('activity', 'order_id', 'INTEGER');
 addColumn('sessions', 'admin_user_id', 'INTEGER');
@@ -433,7 +434,8 @@ if (!seedCategory) {
 
 // First-order coupon for new customers. Safe to run on every start; ignores duplicates.
 try {
-  db.prepare("INSERT OR IGNORE INTO coupons (code, type, value, min_order, scope, active) VALUES ('FIRST100', 'percent', 3, 0, 'all', 1)").run();
+  db.prepare("INSERT OR IGNORE INTO coupons (code, type, value, min_order, scope, active, show_on_site) VALUES ('FIRST100', 'percent', 3, 0, 'all', 1, 1)").run();
+  db.prepare("UPDATE coupons SET show_on_site = 1 WHERE code = 'FIRST100'").run();
 } catch (e) {}
 
 /** Append an ISO-like UTC timestamp for SQLite. */
