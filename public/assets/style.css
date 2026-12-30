@@ -899,3 +899,54 @@ img { max-width: 100%; height: auto; }
   .welcome h1 { font-size: 1.8rem; }
   .product-grid { gap: 12px; }
 }
+
+/* ============ Responsive: phone + laptop (Amazon-style) ============ */
+@media (min-width: 900px) {
+  .search-bar { max-width: 760px; }
+  .search-bar input { font-size: 1.05rem; padding: 12px 16px; }
+  #cart-area { display: grid; grid-template-columns: 1fr 380px; gap: 24px; align-items: start; }
+  #cart-area > .panel { margin-bottom: 0; }
+  #checkout-form { display: grid; grid-template-columns: 1fr 400px; gap: 24px; align-items: start; }
+  #checkout-form > .panel { margin-bottom: 0; }
+  #place-order { width: 100%; }
+  .product { grid-template-columns: 1fr 1fr; gap: 48px; }
+  .product-grid { grid-template-columns: repeat(4, 1fr); }
+  header .wrap { gap: 16px; }
+  .nav { gap: 12px; }
+  .nav-link { padding: 8px 14px; }
+  .cart-link { padding: 8px 14px; }
+  .wrap { max-width: 1200px; }
+  .product-grid { gap: 20px; }
+  .info-section .cards { grid-template-columns: repeat(3, 1fr); }
+  .trust-bar { gap: 24px; }
+  footer { padding: 40px 0; }
+}
+@media (min-width: 1200px) {
+  .product-grid { grid-template-columns: repeat(5, 1fr); }
+  .wrap { max-width: 1280px; }
+}
+@media (max-width: 599px) {
+  .product-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .welcome h1 { font-size: 1.6rem; }
+  .page-title { font-size: 1.4rem; }
+  .btn { width: 100%; }
+  .btn-row .btn { width: auto; }
+  .field-row { grid-template-columns: 1fr; }
+  header .wrap { padding: 8px 12px; }
+  .logo span { font-size: 0.95rem; }
+  .logo small { font-size: 0.65rem; }
+}
+/* Mobile: keep bottom nav, hide desktop-only nav links already handled */
+@media (max-width: 720px) {
+  .bottom-nav { display: flex; }
+  body { padding-bottom: 76px; }
+}
+/* Desktop: hide bottom nav */
+@media (min-width: 721px) {
+  .bottom-nav { display: none !important; }
+  body { padding-bottom: 0; }
+}
+/* Sticky order summary on desktop cart */
+@media (min-width: 900px) {
+  #cart-area > .panel:last-child { position: sticky; top: 80px; }
+}
