@@ -46,6 +46,12 @@ import { adminRouter } from './src/admin.js';
 import { UPLOAD_DIR } from './src/uploads.js';
 ensureTemplates();
 
+function settingValue(key, fallback) {
+  try { const r = db.prepare('SELECT value FROM settings WHERE key = ?').get(key); return (r && r.value) ? r.value : fallback; } catch { return fallback; }
+}
+function upiVpa() { return settingValue('upi_vpa', config.upiVpa); }
+function upiPayeeName() { return settingValue('upi_payee_name', config.upiName); }
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 app.disable('x-powered-by');
@@ -107,12 +113,34 @@ function getCustomer(req) {
 }
 
 
-function logActivity(req, type, { productId = null, variantId = null, query = null, meta = null } = {}) {
+function logActivity(req, type, { productId = null, variantId = null, query = null, meta = null, qty = null, source = 'server', idempotencyKey = null } = {}) {
   try {
     const s = req.session;
+    const customer = s && s.customer_id ? db.prepare('SELECT name, email, phone FROM customers WHERE id = ?').get(s.customer_id) : null;
+    const eventId = crypto.randomUUID();
+    const key = idempotencyKey || (s ? `${s.id || 'anon'}:${type}:${productId || ''}:${variantId || ''}:${Date.now()}` : null);
+    // For idempotent critical events, caller should pass a stable idempotencyKey; otherwise dedup by event itself is not attempted.
     db.prepare(
-      'INSERT INTO activity (session_id, customer_id, type, product_id, variant_id, query, meta) VALUES (?, ?, ?, ?, ?, ?, ?)'
-    ).run(s ? s.id : null, s ? s.customer_id : null, type, productId, variantId, query, meta ? JSON.stringify(meta) : null);
+      `INSERT INTO activity (event_id, session_id, customer_id, type, product_id, variant_id, query, meta, display_name, phone, email, qty, event_source, idempotency_key, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(idempotency_key) DO NOTHING`
+    ).run(
+      eventId,
+      s ? s.id : null,
+      s ? s.customer_id : null,
+      type,
+      productId,
+      variantId,
+      query ? String(query).slice(0, 200) : null,
+      meta ? JSON.stringify(meta).slice(0, 2000) : null,
+      customer?.name || null,
+      customer?.phone || null,
+      customer?.email || null,
+      qty,
+      source,
+      key,
+      nowIso()
+    );
   } catch {
     /* activity logging must never break a request */
   }
@@ -605,7 +633,7 @@ app.get('/api/config', (req, res) => {
   // Settings saved by the owner override the defaults and env values.
   cfg.codLimit = shop.codLimit;
   cfg.online.razorpay = razorpayEnabled();
-  cfg.online.upiQr = Boolean(config.upiVpa);
+  cfg.online.upiQr = Boolean(upiVpa());
   const payload = { ...cfg, shop, paymentsAllowed: { cod: true, online: cfg.online.razorpay, upi: cfg.online.upiQr } };
   cacheSet('config:public', payload, 30000);
   res.json(payload);
@@ -847,6 +875,8 @@ app.get('/api/auth/google/callback', async (req, res) => {
     const session = loadSession(req, res, true);
     mergeGuestCart(session.id, customer.id);
     db.prepare('UPDATE sessions SET customer_id = ? WHERE id = ?').run(customer.id, session.id);
+    if (req.session) req.session.customer_id = customer.id;
+    logActivity(req, customer ? 'login' : 'registration', { meta: { method: 'google', email: profile.email }, idempotencyKey: `login:google:${customer.id}:${new Date().toISOString().slice(0,13)}` });
     res.redirect('/account.html?login=google');
   } catch (err) {
     fail('Google sign-in failed: ' + String(err.message || err).slice(0, 160));
@@ -905,6 +935,9 @@ app.post('/api/auth/otp/verify', (req, res) => {
   const session = loadSession(req, res, true);
   mergeGuestCart(session.id, customer.id);
   db.prepare('UPDATE sessions SET customer_id = ? WHERE id = ?').run(customer.id, session.id);
+  if (req.session) req.session.customer_id = customer.id;
+  const isNew = !customer.name && !customer.email;
+  logActivity(req, isNew ? 'registration' : 'login', { meta: { method: 'otp', phone }, idempotencyKey: `login:otp:${customer.id}:${new Date().toISOString().slice(0,13)}` });
   res.json({ ok: true, customer: getCustomer({ session: { ...session, customer_id: customer.id } }) });
 });
 
@@ -977,7 +1010,7 @@ app.post('/api/checkout', async (req, res) => {
   } else if (method === 'online') {
     if (!razorpayEnabled()) return res.status(503).json({ error: 'Online payment is not set up yet. Please choose Cash on Delivery or call us.' });
   } else if (method === 'upi') {
-    if (!config.upiVpa) return res.status(503).json({ error: 'UPI QR payment is not set up yet. Please choose Cash on Delivery or call us.' });
+    if (!upiVpa()) return res.status(503).json({ error: 'UPI QR payment is not set up yet. Please choose Cash on Delivery or call us.' });
   }
 
   // Save address for logged-in customers when asked
@@ -1073,13 +1106,13 @@ app.post('/api/checkout', async (req, res) => {
   }
 
   // UPI QR: order stays payment pending until the owner confirms the payment in the admin panel.
-  const link = upiLink({ amount: order.total, note: `Order ${order.order_no}`, refId: order.order_no });
+  const link = upiLink({ amount: order.total, note: `Order ${order.order_no}`, refId: order.order_no, vpa: upiVpa(), payeeName: upiPayeeName() });
   const qr = await QRCode.toDataURL(link, { width: 280, margin: 1 });
   await orderCreatedNotifications(order);
   return res.status(201).json({
     order: orderOut(getOrder(orderNo)),
     next: 'upi',
-    upi: { link, qr_data_url: qr, vpa: config.upiVpa, note: 'Pay with any UPI app. Your order is confirmed after the shop verifies the payment.' },
+    upi: { link, qr_data_url: qr, vpa: upiVpa(), note: 'Pay with any UPI app. Your order is confirmed after the shop verifies the payment.' },
   });
 });
 
@@ -1112,9 +1145,9 @@ app.post('/api/payments/upi-qr/:orderNo', async (req, res) => {
   const order = db.prepare('SELECT * FROM orders WHERE order_no = ?').get(req.params.orderNo);
   if (!order) return res.status(404).json({ error: 'Order not found.' });
   if (!canViewOrder(req, res, order, req.body?.phone)) return res.status(403).json({ error: 'Not allowed.' });
-  if (!config.upiVpa) return res.status(503).json({ error: 'UPI payment is not set up yet.' });
+  if (!upiVpa()) return res.status(503).json({ error: 'UPI payment is not set up yet.' });
   if (order.payment_method !== 'upi' || order.payment_status === 'paid') return res.status(400).json({ error: 'UPI payment is not needed for this order.' });
-  const link = upiLink({ amount: order.total, note: `Order ${order.order_no}`, refId: order.order_no });
+  const link = upiLink({ amount: order.total, note: `Order ${order.order_no}`, refId: order.order_no, vpa: upiVpa(), payeeName: upiPayeeName() });
   const qr = await QRCode.toDataURL(link, { width: 280, margin: 1 });
   res.json({ link, qr_data_url: qr });
 });
@@ -1209,6 +1242,23 @@ app.post('/api/orders/:orderNo/requests', (req, res) => {
       return res.status(409).json({ error: 'A cancellation request for this order is already with the shop.' });
     }
     reason = reason || 'Customer requested cancellation';
+  } else if (type === 'exchange') {
+    if (order.status !== 'delivered') return res.status(400).json({ error: 'An exchange can be requested only after the order is delivered.' });
+    const productId = Number(req.body?.product_id);
+    const variantId = Number(req.body?.variant_id);
+    const qty = Number(req.body?.qty || 1);
+    const item = order.items.find((i) => i.product_id === productId && i.variant_id === variantId);
+    if (!item) return res.status(400).json({ error: 'Please choose an item from this order.' });
+    if (!Number.isInteger(qty) || qty < 1 || qty > item.qty) return res.status(400).json({ error: 'Exchange quantity is not valid for this item.' });
+    const replacementProductId = Number(req.body?.replacement_product_id || productId);
+    const replacementVariantId = Number(req.body?.replacement_variant_id || variantId);
+    const rep = db.prepare('SELECT v.*, p.name FROM variants v JOIN products p ON p.id = v.product_id WHERE v.id = ? AND v.active = 1').get(replacementVariantId);
+    if (!rep) return res.status(400).json({ error: 'Replacement variant is not available.' });
+    if (db.prepare("SELECT id FROM requests WHERE order_id = ? AND type = 'exchange' AND product_id = ? AND variant_id = ? AND status IN ('requested','approved')").get(order.id, productId, variantId)) {
+      return res.status(409).json({ error: 'An exchange request for this item is already with the shop.' });
+    }
+    req._exchangeItem = { productId, variantId, qty, replacementProductId, replacementVariantId, reason: reason || 'Customer requested exchange' };
+    reason = reason || 'Customer requested exchange';
   } else if (type === 'return') {
     if (order.status !== 'delivered') return res.status(400).json({ error: 'A return can be requested only after the order is delivered.' });
     if (!RETURN_REASONS.includes(reason)) return res.status(400).json({ error: 'Please choose a reason for the return.' });
@@ -1228,10 +1278,13 @@ app.post('/api/orders/:orderNo/requests', (req, res) => {
 
   if (!description && type === 'return') return res.status(400).json({ error: 'Please describe the issue.' });
   const refNo = nextRefNo('REQ', 'requests', 'ref_no');
-  const item = req._returnItem || {};
+  const item = req._returnItem || req._exchangeItem || {};
+  const extra = req._exchangeItem ? { exchange_product_id: req._exchangeItem.replacementProductId, exchange_variant_id: req._exchangeItem.replacementVariantId, exchange_qty: req._exchangeItem.qty } : {};
   db.prepare(
-    "INSERT INTO requests (ref_no, order_id, customer_id, type, product_id, variant_id, qty, reason, description, photo_url, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'requested', ?, ?)"
-  ).run(refNo, order.id, order.customer_id, type, item.productId || null, item.variantId || null, item.qty || null, reason, description, photoUrl || null, nowIso(), nowIso());
+    "INSERT INTO requests (ref_no, order_id, customer_id, type, product_id, variant_id, qty, reason, description, photo_url, status, exchange_product_id, exchange_variant_id, exchange_qty, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'requested', ?, ?, ?, ?, ?)"
+  ).run(refNo, order.id, order.customer_id, type, item.productId || null, item.variantId || null, item.qty || null, reason, description, photoUrl || null, extra.exchange_product_id || null, extra.exchange_variant_id || null, extra.exchange_qty || null, nowIso(), nowIso());
+  const evType = type === 'cancel' ? 'cancel_request_submitted' : type === 'exchange' ? 'exchange_request_submitted' : 'return_request_submitted';
+  logActivity(req, evType, { productId: item.productId || null, variantId: item.variantId || null, qty: item.qty || null, meta: { ref_no: refNo, order_no: order.order_no }, idempotencyKey: `request:${refNo}` });
   notifyOwner(
     type === 'cancel' ? 'cancel_request' : 'return_request',
     type === 'cancel' ? 'Cancellation request ' + refNo : 'Return request ' + refNo,
@@ -1355,6 +1408,7 @@ app.post('/api/products/:id/reviews', (req, res) => {
   db.prepare("INSERT INTO reviews (product_id, customer_id, order_id, rating, text, photo_url, verified_purchase, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, 'pending', ?)").run(
     productId, s.customer_id, purchased.id, rating, text, photoUrl || null, nowIso()
   );
+  logActivity(req, 'review_submitted', { productId, meta: { rating }, idempotencyKey: `review:${s.customer_id}:${productId}` });
   notifyOwner('new_review', 'New product review waiting', 'Rating ' + rating + '/5 for ' + db.prepare('SELECT name FROM products WHERE id = ?').get(productId).name, '/admin#reviews');
   res.status(201).json({ ok: true, message: 'Thank you. Your review is sent for approval and will appear after the shop checks it.' });
 });

@@ -30,6 +30,7 @@ import {
 } from './store.js';
 import { streamInvoice, streamPackingSlip, paymentLabel } from './invoice.js';
 import { catalogRouter } from './admin-catalog.js';
+import { register as registerRequestRoutes } from './requests-workflow.js';
 
 export const adminRouter = express.Router();
 
@@ -590,101 +591,8 @@ adminRouter.get('/orders/:orderNo/packing-slip.pdf', requirePerm('packing'), (re
 });
 
 // ---------- requests (cancel / return / refund) ----------
-adminRouter.get('/requests', requirePerm('requests_view'), (req, res) => {
-  const type = String(req.query.type || '').trim();
-  const status = String(req.query.status || '').trim();
-  const conds = [];
-  const params = [];
-  if (type) { conds.push('r.type = ?'); params.push(type); }
-  if (status) { conds.push('r.status = ?'); params.push(status); }
-  const where = conds.length ? 'WHERE ' + conds.join(' AND ') : '';
-  const rows = db.prepare(`SELECT r.*, o.order_no, o.contact_name, o.phone, o.total AS order_total, o.payment_method, o.payment_status, p.name AS product_name, v.label AS variant_label, c.email AS customer_email
-    FROM requests r JOIN orders o ON o.id = r.order_id LEFT JOIN products p ON p.id = r.product_id LEFT JOIN variants v ON v.id = r.variant_id LEFT JOIN customers c ON c.id = r.customer_id ${where} ORDER BY r.id DESC`).all(...params);
-  res.json(rows);
-});
 
-adminRouter.patch('/requests/:id', requirePerm('requests'), (req, res) => {
-  const r = db.prepare('SELECT * FROM requests WHERE id = ?').get(Number(req.params.id));
-  if (!r) return res.status(404).json({ error: 'Request not found.' });
-  const note = req.body?.internal_note !== undefined ? String(req.body.internal_note || '').slice(0, 1000) : r.internal_note;
-  db.prepare('UPDATE requests SET internal_note = ?, updated_at = ? WHERE id = ?').run(note, nowIso(), r.id);
-  log(req, 'request_note', { ref_no: r.ref_no });
-  res.json(db.prepare('SELECT * FROM requests WHERE id = ?').get(r.id));
-});
-
-adminRouter.post('/requests/:id/resolve', requirePerm('requests'), async (req, res) => {
-  const r = db.prepare('SELECT * FROM requests WHERE id = ?').get(Number(req.params.id));
-  if (!r) return res.status(404).json({ error: 'Request not found.' });
-  const action = String(req.body?.action || '');
-  const note = String(req.body?.note || '').trim().slice(0, 500);
-  if (!['approve', 'reject', 'resolve'].includes(action)) return res.status(400).json({ error: 'Unknown action.' });
-  if (r.status === 'resolved') return res.status(400).json({ error: 'Request is already resolved.' });
-  const order = orderDetail(db.prepare('SELECT order_no FROM orders WHERE id = ?').get(r.order_id).order_no);
-  const setStatus = action === 'approve' ? 'approved' : action === 'reject' ? 'rejected' : 'resolved';
-  db.prepare('UPDATE requests SET status = ?, resolution_note = ?, resolved_at = CASE WHEN ? = \'resolved\' OR ? = \'rejected\' THEN ? ELSE resolved_at END, resolved_by = CASE WHEN ? != \'approved\' THEN ? ELSE resolved_by END, updated_at = ? WHERE id = ?').run(
-    setStatus, note, setStatus, setStatus, nowIso(), setStatus, req.admin.email, nowIso(), r.id
-  );
-  if (r.type === 'cancel' && action === 'approve') {
-    if (!['cancelled', 'delivered'].includes(order.status)) {
-      db.prepare("UPDATE orders SET status = 'cancelled', cancel_reason = ?, updated_at = ? WHERE id = ?").run(r.reason || 'Customer cancellation', nowIso(), order.id);
-      addEvent(order.id, 'cancelled', 'Cancellation approved (' + req.admin.email + ')');
-      restoreOrderStock(order, 'Cancellation request ' + r.ref_no);
-      await notifyCustomer(orderDetail(order.order_no), 'order_cancelled', { reason: r.reason || 'Cancellation request approved' });
-    }
-    db.prepare("UPDATE requests SET status = 'resolved', resolved_at = ?, resolved_by = ?, updated_at = ? WHERE id = ?").run(nowIso(), req.admin.email, nowIso(), r.id);
-  } else if (r.type === 'return' && action === 'resolve') {
-    // Item received and checked: put stock back now.
-    if (r.variant_id && r.qty) adjustStock(r.variant_id, r.qty, 'return', 'Return received: ' + r.ref_no, { orderId: order.id, adminEmail: req.admin.email });
-    addEvent(order.id, 'return_resolved', 'Return received and checked: ' + r.ref_no + ' (' + req.admin.email + ')');
-  }
-  const updated = db.prepare('SELECT * FROM requests WHERE id = ?').get(r.id);
-  await notifyCustomer(orderDetail(order.order_no), 'return_update', {
-    ref_no: r.ref_no,
-    request_status: updated.status,
-    note: note || (action === 'approve' ? 'Your request is approved.' : action === 'reject' ? 'Your request was not approved.' : 'Your request is completed.'),
-  });
-  log(req, 'request_' + action, { ref_no: r.ref_no, type: r.type });
-  res.json(updated);
-});
-
-adminRouter.post('/requests/:id/refund', requirePerm('requests'), async (req, res) => {
-  const r = db.prepare('SELECT * FROM requests WHERE id = ?').get(Number(req.params.id));
-  if (!r) return res.status(404).json({ error: 'Request not found.' });
-  if (['processing', 'refunded'].includes(r.refund_status)) return res.status(409).json({ error: 'A refund for this request is already processing or complete.' });
-  const amount = Number(req.body?.amount ?? r.refund_amount ?? 0);
-  if (!Number.isInteger(amount) || amount < 1) return res.status(400).json({ error: 'Please enter a refund amount.' });
-  const mode = String(req.body?.mode || '');
-  const order = orderDetail(db.prepare('SELECT order_no FROM orders WHERE id = ?').get(r.order_id).order_no);
-  if (amount > order.total) return res.status(400).json({ error: 'Refund cannot be more than the order total.' });
-
-  if (mode === 'gateway') {
-    if (!order.razorpay_payment_id) return res.status(400).json({ error: 'This order has no verified online payment to refund. Use the manual refund option.' });
-    if (!razorpayEnabled()) return res.status(503).json({ error: 'Razorpay keys are not configured on the server.' });
-    try {
-      const refund = await razorpayRefund(order.razorpay_payment_id, Math.round(amount * 100), { request: r.ref_no, order_no: order.order_no });
-      const refundStatus = ['processed', 'pending', 'created'].includes(refund.status) ? (refund.status === 'processed' ? 'refunded' : 'processing') : 'processing';
-      db.prepare('UPDATE requests SET refund_amount = ?, refund_status = ?, refund_mode = ?, refund_ref = ?, updated_at = ? WHERE id = ?').run(amount, refundStatus, 'gateway', refund.id || '', nowIso(), r.id);
-      db.prepare('UPDATE orders SET payment_status = ?, updated_at = ? WHERE id = ?').run(refundStatus === 'refunded' ? 'refunded' : order.payment_status, nowIso(), order.id);
-      addEvent(order.id, 'refund_' + refundStatus, `Gateway refund of Rs ${amount} (${refund.id}) by ${req.admin.email}`);
-      await notifyCustomer(orderDetail(order.order_no), 'refund_update', { refund_status: refundStatus, refund_ref: refund.id || '-' });
-      log(req, 'refund_gateway', { ref_no: r.ref_no, amount, refund_id: refund.id, provider_status: refund.status });
-      return res.json(db.prepare('SELECT * FROM requests WHERE id = ?').get(r.id));
-    } catch (err) {
-      return res.status(502).json({ error: 'Razorpay refund failed: ' + String(err.message || err) });
-    }
-  }
-  if (mode === 'manual') {
-    const ref = String(req.body?.ref || '').trim().slice(0, 120);
-    if (ref.length < 3) return res.status(400).json({ error: 'Please enter the refund reference (cash receipt no, UPI reference or bank transfer no).' });
-    db.prepare("UPDATE requests SET refund_amount = ?, refund_status = 'refunded', refund_mode = 'manual', refund_ref = ?, updated_at = ? WHERE id = ?").run(amount, ref, nowIso(), r.id);
-    db.prepare("UPDATE orders SET payment_status = 'refunded', updated_at = ? WHERE id = ?").run(nowIso(), order.id);
-    addEvent(order.id, 'refunded', `Manual refund of Rs ${amount}, reference ${ref} (${req.admin.email})`);
-    await notifyCustomer(orderDetail(order.order_no), 'refund_update', { refund_status: 'refunded', refund_ref: ref });
-    log(req, 'refund_manual', { ref_no: r.ref_no, amount, ref });
-    return res.json(db.prepare('SELECT * FROM requests WHERE id = ?').get(r.id));
-  }
-  return res.status(400).json({ error: 'Choose gateway or manual refund.' });
-});
+registerRequestRoutes(adminRouter);
 
 // ---------- payments & refunds ----------
 adminRouter.get('/payments', requirePerm('payments'), (req, res) => {

@@ -66,6 +66,9 @@
     { key: 'feedback', label: 'Shopping feedback', perm: 'feedback' },
     { key: 'support', label: 'Support requests', perm: 'requests' },
     { key: 'activity', label: 'Customer activity', perm: 'activity' },
+    { key: 'engagement', label: 'Product engagement', perm: 'activity' },
+    { key: 'websiteConfig', label: 'Website configuration', perm: 'settings' },
+    { key: 'security', label: 'Security & access logs', perm: 'settings' },
     { key: 'reports', label: 'Reports', perm: 'reports' },
     { key: 'templates', label: 'Message templates', perm: 'templates' },
     { key: 'settings', label: 'Master settings', perm: 'settings' },
@@ -440,12 +443,13 @@
 
   // ---------- requests ----------
   S.sections.requests = async function (body) {
-    body.innerHTML = '<div class="row-between"><h3>Cancel & return requests</h3><div class="row"><select id="rq-type"><option value="">All types</option><option value="cancel">Cancel</option><option value="return">Return</option></select><select id="rq-status"><option value="">All statuses</option><option value="requested">Requested</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="resolved">Resolved</option></select><button class="btn small" id="rq-search">Filter</button></div></div><div id="rq-table"></div>';
+    body.innerHTML = '<div class="row-between"><h3>Cancel & return requests</h3><div class="row"><select id="rq-type"><option value="">All types</option><option value="cancel">Cancel</option><option value="return">Return</option><option value="exchange">Exchange</option></select><select id="rq-status"><option value="">All statuses</option><option value="requested">Requested</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="resolved">Resolved</option></select><button class="btn small" id="rq-search">Filter</button></div></div><div id="rq-table"></div>';
     async function load() {
       const params = new URLSearchParams();
       if ($('rq-type').value) params.set('type', $('rq-type').value);
       if ($('rq-status').value) params.set('status', $('rq-status').value);
-      const rows = await call('/api/admin/requests?' + params.toString());
+      const res = await call('/api/admin/requests?' + params.toString());
+      const rows = Array.isArray(res) ? res : (res.items || []);
       $('rq-table').innerHTML = table(['Ref', 'Type', 'Order', 'Customer', 'Reason', 'Status', 'Created', 'Actions'], rows, (r) =>
         '<tr><td>' + esc(r.ref_no) + '</td><td>' + esc(r.type) + '</td><td>' + esc(r.order_no) + '</td><td>' + esc(r.contact_name) + '<br><small>' + esc(r.phone) + '</small></td><td>' + esc(r.reason || '') + '</td><td>' + esc(r.status) + '</td><td class="small">' + esc(r.created_at) + '</td><td class="row">' +
         '<button class="btn ghost small" data-act="approve" data-id="' + r.id + '">Approve</button>' +
@@ -720,7 +724,8 @@
     body.innerHTML = '<div class="row-between"><h3>Customers</h3><input id="cq" placeholder="Search name, email or phone"><button class="btn small" id="cq-go">Search</button></div><div id="cust-table"></div>';
     async function load() {
       const q = $('cq').value.trim();
-      const rows = await call('/api/admin/customers' + (q ? '?q=' + encodeURIComponent(q) : ''));
+      const res = await call('/api/admin/customers' + (q ? '?q=' + encodeURIComponent(q) : ''));
+      const rows = Array.isArray(res) ? res : (res.items || []);
       $('cust-table').innerHTML = table(['Name', 'Email', 'Phone', 'Orders', 'Total spent', 'Joined', 'Actions'], rows, (c) => '<tr><td>' + esc(c.name || '-') + '</td><td class="small">' + esc(c.email || '-') + '</td><td>' + esc(c.phone || '-') + '</td><td>' + (c.order_count || 0) + '</td><td>' + money(c.total_spent) + '</td><td class="small">' + esc(c.created_at) + '</td><td><button class="btn ghost small" data-open="' + c.id + '">Open</button></td></tr>');
       $('cust-table').querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => openCustomer(Number(b.dataset.open))));
     }
@@ -830,6 +835,63 @@
     }
     $('ac-go').addEventListener('click', load);
     load();
+  };
+
+  // ---------- engagement ----------
+  S.sections.engagement = async function (body) {
+    body.innerHTML = '<div class="row-between"><h3>Product engagement analytics</h3><div class="row"><label>From</label><input id="eg-from" type="date"><label>To</label><input id="eg-to" type="date"><button class="btn small" id="eg-run">Run</button></div></div><div id="eg-out" class="mt"></div>';
+    async function run() {
+      const params = new URLSearchParams();
+      if ($('eg-from').value) params.set('from', $('eg-from').value);
+      if ($('eg-to').value) params.set('to', $('eg-to').value);
+      const d = await call('/api/admin/engagement?' + params.toString());
+      const m = d.metrics || [];
+      const r = d.rankings || {};
+      $('eg-out').innerHTML =
+        '<h4>Most viewed</h4>' + table(['Product','Views','Unique sessions','Add to cart','Conversion %'], r.most_viewed || [], (x) => '<tr><td>'+esc(x.product_name)+'</td><td>'+x.views+'</td><td>'+x.unique_sessions+'</td><td>'+x.add_to_cart+'</td><td>'+x.conversion_pct+'</td></tr>') +
+        '<h4 class="mt">Most added to cart</h4>' + table(['Product','Add to cart','Views'], r.most_added_to_cart || [], (x) => '<tr><td>'+esc(x.product_name)+'</td><td>'+x.add_to_cart+'</td><td>'+x.views+'</td></tr>') +
+        '<h4 class="mt">Most reviewed</h4>' + table(['Product','Reviews','Avg rating'], r.most_reviewed || [], (x) => '<tr><td>'+esc(x.product_name)+'</td><td>'+x.reviews+'</td><td>'+x.avg_rating+'</td></tr>') +
+        '<h4 class="mt">Highest rated</h4>' + table(['Product','Avg rating','Reviews'], r.highest_rated || [], (x) => '<tr><td>'+esc(x.product_name)+'</td><td>'+x.avg_rating+'</td><td>'+x.reviews+'</td></tr>') +
+        '<h4 class="mt">High interest, low conversion</h4>' + table(['Product','Views','Conversion %'], r.high_interest_low_conversion || [], (x) => '<tr><td>'+esc(x.product_name)+'</td><td>'+x.views+'</td><td>'+x.conversion_pct+'</td></tr>') +
+        '<p class="muted small mt">Wishlist and likes are not supported yet: shown as not available.</p>';
+    }
+    $('eg-run').addEventListener('click', run);
+    run();
+  };
+
+  // ---------- websiteConfig ----------
+  S.sections.websiteConfig = async function (body) {
+    const d = await call('/api/admin/website-config');
+    const p = d.payments || {};
+    body.innerHTML = '<h3>Website configuration</h3>' +
+      '<div class="panel"><h4>Payments & UPI</h4>' +
+      '<div class="field"><label>Merchant UPI ID</label><input id="wc-vpa" value="' + esc(p.upi_vpa || '') + '"></div>' +
+      '<div class="field"><label>Merchant display name</label><input id="wc-name" value="' + esc(p.upi_payee_name || '') + '"></div>' +
+      '<p class="small muted">Razorpay: ' + (p.razorpay_configured ? 'configured' : 'not configured') + ' | Email: ' + (p.email_configured ? 'configured' : 'not configured') + ' | WhatsApp: ' + (p.whatsapp_configured ? 'configured' : 'not configured') + ' | SMS: ' + (p.sms_configured ? 'configured' : 'not configured') + '</p>' +
+      '<div class="row"><button class="btn small" id="wc-save">Save</button><button class="btn ghost small" id="wc-test">Send test email</button></div>' +
+      '<div class="field"><label>Test email destination</label><input id="wc-test-to" placeholder="email@example.com"></div>' +
+      '</div>' +
+      '<div class="panel mt"><h4>Authentication</h4><p class="small">Google login: ' + (d.auth.google_configured ? 'configured' : 'not configured') + ' | OTP login: ' + (d.auth.otp_configured ? 'configured' : 'not configured') + '</p></div>' +
+      '<div class="panel mt"><h4>Communication providers</h4>' +
+      '<p class="small">Email: ' + (d.communication.email.configured ? 'configured' : 'not configured') + ' | SMS: ' + (d.communication.sms.configured ? 'configured (' + esc(d.communication.sms.provider) + ')' : 'not configured') + ' | WhatsApp: ' + (d.communication.whatsapp.configured ? 'configured' : 'not configured') + '</p></div>';
+    $('wc-save').addEventListener('click', async () => {
+      await call('/api/admin/website-config', { method: 'PUT', body: { upi_vpa: $('wc-vpa').value, upi_payee_name: $('wc-name').value } });
+      S.toast('Saved', 'ok');
+    });
+    $('wc-test').addEventListener('click', async () => {
+      try {
+        const r = await call('/api/admin/website-config/test', { method: 'POST', body: { channel: 'email', to: $('wc-test-to').value } });
+        S.toast('Test result: ' + r.status, r.status === 'sent' ? 'ok' : 'error');
+      } catch (e) {}
+    });
+  };
+
+  // ---------- security ----------
+  S.sections.security = async function (body) {
+    const d = await call('/api/admin/security/logs');
+    body.innerHTML = '<h3>Security & access logs</h3>' +
+      '<h4>Audit log</h4>' + table(['Time','Actor','Role','Action','Details'], d.audit || [], (r) => '<tr><td class="small">' + esc(r.created_at) + '</td><td>' + esc(r.admin_email || '-') + '</td><td>' + esc(r.admin_role || '-') + '</td><td>' + esc(r.action) + '</td><td class="small">' + esc(r.details || '') + '</td></tr>') +
+      '<h4 class="mt">Login attempts</h4>' + table(['Time','Email','IP','Success'], d.logins || [], (r) => '<tr><td class="small">' + esc(r.created_at) + '</td><td>' + esc(r.email || '-') + '</td><td>' + esc(r.ip || '-') + '</td><td>' + (r.success ? 'Yes' : 'No') + '</td></tr>');
   };
 
   // ---------- reports ----------

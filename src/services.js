@@ -242,10 +242,10 @@ export async function razorpayRefund(paymentId, amountPaise, notes = {}) {
 }
 
 // ---------- UPI QR (static VPA collected from owner; payment confirmed by owner in admin) ----------
-export function upiLink({ amount, note, refId }) {
+export function upiLink({ amount, note, refId, vpa, payeeName }) {
   const params = new URLSearchParams({
-    pa: config.upiVpa,
-    pn: config.upiName,
+    pa: vpa || config.upiVpa,
+    pn: payeeName || config.upiName,
     am: String(amount),
     cu: 'INR',
     tn: note.slice(0, 50),

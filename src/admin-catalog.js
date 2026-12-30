@@ -345,15 +345,29 @@ catalogRouter.delete('/coupons/:id', requirePerm('offers'), (req, res) => {
 // ---------- customers ----------
 catalogRouter.get('/customers', requirePerm('customers'), (req, res) => {
   const q = String(req.query.q || '').trim();
-  let sql = `SELECT c.id, c.name, c.email, c.phone, c.google_id, c.created_at,
+  const from = req.query.from ? String(req.query.from).slice(0, 10) : null;
+  const to = req.query.to ? String(req.query.to).slice(0, 10) : null;
+  const auth = String(req.query.auth || '').trim();
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const perPage = Math.min(200, Math.max(10, Number(req.query.per_page) || 50));
+  const conds = [];
+  const params = [];
+  if (q) { conds.push('(c.name LIKE ? OR c.email LIKE ? OR c.phone LIKE ?)'); const like = `%${q}%`; params.push(like, like, like); }
+  if (from) { conds.push('date(c.created_at) >= date(?)'); params.push(from); }
+  if (to) { conds.push('date(c.created_at) <= date(?)'); params.push(to); }
+  if (auth === 'google') conds.push('c.google_id IS NOT NULL');
+  if (auth === 'phone') conds.push('c.phone IS NOT NULL AND c.google_id IS NULL');
+  if (auth === 'email') conds.push('c.email IS NOT NULL AND c.google_id IS NULL');
+  const where = conds.length ? 'WHERE ' + conds.join(' AND ') : '';
+  const base = `FROM customers c ${where}`;
+  const total = db.prepare(`SELECT COUNT(*) AS c ${base}`).get(...params).c;
+  const sql = `SELECT c.id, c.name, c.email, c.phone, c.google_id, c.created_at,
     (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id) AS order_count,
     (SELECT COALESCE(SUM(total),0) FROM orders o WHERE o.customer_id = c.id AND o.status != 'cancelled') AS total_spent,
     (SELECT MAX(created_at) FROM orders o WHERE o.customer_id = c.id) AS last_order_at
-    FROM customers c`;
-  const params = [];
-  if (q) { sql += ' WHERE c.name LIKE ? OR c.email LIKE ? OR c.phone LIKE ?'; const like = `%${q}%`; params.push(like, like, like); }
-  sql += ' ORDER BY c.id DESC LIMIT 200';
-  res.json(db.prepare(sql).all(...params));
+    ${base} ORDER BY c.id DESC LIMIT ? OFFSET ?`;
+  const rows = db.prepare(sql).all(...params, perPage, (page-1)*perPage);
+  res.json({ items: rows, total, page, pages: Math.max(1, Math.ceil(total/perPage)), per_page: perPage });
 });
 
 catalogRouter.get('/customers/:id', requirePerm('customers'), (req, res) => {
@@ -471,7 +485,11 @@ catalogRouter.get('/activity', requirePerm('activity'), (req, res) => {
   const type = String(req.query.type || '').trim();
   const productId = req.query.product_id ? Number(req.query.product_id) : null;
   const customerId = req.query.customer_id ? Number(req.query.customer_id) : null;
+  const q = String(req.query.q || '').trim();
   const group = req.query.group === '1';
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const perPage = Math.min(200, Math.max(10, Number(req.query.per_page) || 50));
+  const sort = String(req.query.sort || 'desc');
   const range = { from: req.query.from ? String(req.query.from).slice(0, 10) : null, to: req.query.to ? String(req.query.to).slice(0, 10) : null };
   const conds = [];
   const params = [];
@@ -480,14 +498,21 @@ catalogRouter.get('/activity', requirePerm('activity'), (req, res) => {
   if (customerId) { conds.push('a.customer_id = ?'); params.push(customerId); }
   if (range.from) { conds.push('date(a.created_at) >= date(?)'); params.push(range.from); }
   if (range.to) { conds.push('date(a.created_at) <= date(?)'); params.push(range.to); }
+  if (q) {
+    conds.push('(c.name LIKE ? OR c.phone LIKE ? OR c.email LIKE ? OR a.display_name LIKE ? OR a.phone LIKE ? OR a.email LIKE ?)');
+    const like = '%' + q + '%';
+    params.push(like, like, like, like, like, like);
+  }
   const where = conds.length ? 'WHERE ' + conds.join(' AND ') : '';
   if (group) {
     const rows = db.prepare(`SELECT a.type, a.product_id, p.name AS product_name, COUNT(*) AS count, MIN(a.created_at) AS first_at, MAX(a.created_at) AS last_at
-      FROM activity a LEFT JOIN products p ON p.id = a.product_id ${where} GROUP BY a.type, a.product_id ORDER BY count DESC LIMIT 100`).all(...params);
+      FROM activity a LEFT JOIN products p ON p.id = a.product_id LEFT JOIN customers c ON c.id = a.customer_id ${where} GROUP BY a.type, a.product_id ORDER BY count DESC LIMIT 100`).all(...params);
     return res.json({ grouped: true, items: rows });
   }
-  const rows = db.prepare(`SELECT a.*, p.name AS product_name, c.name AS customer_name FROM activity a LEFT JOIN products p ON p.id = a.product_id LEFT JOIN customers c ON c.id = a.customer_id ${where} ORDER BY a.id DESC LIMIT 300`).all(...params);
-  res.json({ grouped: false, items: rows });
+  const total = db.prepare(`SELECT COUNT(*) AS c FROM activity a LEFT JOIN customers c ON c.id = a.customer_id ${where}`).get(...params).c;
+  const orderBy = sort === 'asc' ? 'a.id ASC' : 'a.id DESC';
+  const rows = db.prepare(`SELECT a.*, p.name AS product_name, c.name AS customer_name FROM activity a LEFT JOIN products p ON p.id = a.product_id LEFT JOIN customers c ON c.id = a.customer_id ${where} ORDER BY ${orderBy} LIMIT ? OFFSET ?`).all(...params, perPage, (page-1)*perPage);
+  res.json({ grouped: false, items: rows, total, page, pages: Math.max(1, Math.ceil(total/perPage)), per_page: perPage });
 });
 
 // ---------- templates ----------
@@ -639,4 +664,111 @@ catalogRouter.post('/upload', requirePerm('upload'), uploadMedia, (req, res) => 
 // ---------- public store info ----------
 catalogRouter.get('/config', requirePerm('dashboard'), (req, res) => {
   res.json({ setupCode: config.setupCode, emailEnabled: !!config.resendKey, whatsappEnabled: !!config.whatsappToken, razorpayEnabled: razorpayEnabled() });
+});
+
+
+// ---------- product engagement analytics ----------
+catalogRouter.get('/engagement', requirePerm('activity'), (req, res) => {
+  const from = req.query.from ? String(req.query.from).slice(0, 10) : null;
+  const to = req.query.to ? String(req.query.to).slice(0, 10) : null;
+  const dateConds = [];
+  const dateParams = [];
+  if (from) { dateConds.push('date(a.created_at) >= date(?)'); dateParams.push(from); }
+  if (to) { dateConds.push('date(a.created_at) <= date(?)'); dateParams.push(to); }
+  const dateSql = dateConds.length ? ' AND ' + dateConds.join(' AND ') : '';
+
+  const products = db.prepare('SELECT id, name FROM products WHERE archived = 0').all();
+  const metrics = products.map((p) => {
+    const views = db.prepare(`SELECT COUNT(*) AS c, COUNT(DISTINCT session_id) AS u FROM activity a WHERE a.product_id = ? AND a.type = 'product_view'${dateSql}`).get(p.id, ...dateParams);
+    const carts = db.prepare(`SELECT COUNT(*) AS c FROM activity a WHERE a.product_id = ? AND a.type = 'add_to_cart'${dateSql}`).get(p.id, ...dateParams).c;
+    const removes = db.prepare(`SELECT COUNT(*) AS c FROM activity a WHERE a.product_id = ? AND a.type = 'remove_from_cart'${dateSql}`).get(p.id, ...dateParams).c;
+    const rev = db.prepare("SELECT COUNT(*) AS c, COALESCE(AVG(rating),0) AS avg FROM reviews WHERE product_id = ? AND status = 'approved'").get(p.id);
+    const conv = views.c > 0 ? Math.round((carts / views.c) * 1000) / 10 : 0;
+    return {
+      product_id: p.id,
+      product_name: p.name,
+      views: views.c,
+      unique_sessions: views.u,
+      add_to_cart: carts,
+      cart_removals: removes,
+      reviews: rev.c,
+      avg_rating: Math.round(rev.avg * 10) / 10,
+      conversion_pct: conv,
+      wishlist: null,
+      likes: null,
+    };
+  }).filter((m) => m.views > 0 || m.add_to_cart > 0 || m.reviews > 0);
+
+  const ranking = (key, desc = true) => [...metrics].sort((a, b) => desc ? (b[key] || 0) - (a[key] || 0) : (a[key] || 0) - (b[key] || 0)).slice(0, 10);
+
+  res.json({
+    range: { from, to },
+    metrics,
+    rankings: {
+      most_viewed: ranking('views'),
+      most_added_to_cart: ranking('add_to_cart'),
+      most_reviewed: ranking('reviews'),
+      highest_rated: metrics.filter((m) => m.reviews > 0).sort((a, b) => b.avg_rating - a.avg_rating).slice(0, 10),
+      high_interest_low_conversion: metrics.filter((m) => m.views >= 5).sort((a, b) => a.conversion_pct - b.conversion_pct).slice(0, 10),
+    },
+    unsupported: ['wishlist', 'likes'],
+  });
+});
+
+// ---------- security & access logs ----------
+catalogRouter.get('/security/logs', requirePerm('settings'), (req, res) => {
+  const limit = Math.min(500, Math.max(10, Number(req.query.limit) || 100));
+  const auditRows = db.prepare('SELECT * FROM audit_log ORDER BY id DESC LIMIT ?').all(limit);
+  const loginRows = db.prepare('SELECT * FROM login_attempts ORDER BY id DESC LIMIT ?').all(limit);
+  res.json({ audit: auditRows, logins: loginRows });
+});
+
+// ---------- website configuration ----------
+catalogRouter.get('/website-config', requirePerm('settings'), (req, res) => {
+  const get = (key) => db.prepare('SELECT value FROM settings WHERE key = ?').get(key)?.value || null;
+  res.json({
+    payments: {
+      upi_vpa: get('upi_vpa') || config.upiVpa || '',
+      upi_payee_name: get('upi_payee_name') || config.upiName || '',
+      razorpay_configured: razorpayEnabled(),
+      email_configured: !!config.resendKey && !!config.mailFrom,
+      whatsapp_configured: !!config.whatsappToken && !!config.whatsappPhoneId && !!config.whatsappTemplate,
+      sms_configured: (config.smsProvider === 'fast2sms' && !!config.fast2smsKey) || (config.smsProvider === 'msg91' && !!config.msg91AuthKey && !!config.msg91TemplateId),
+    },
+    auth: {
+      google_configured: !!config.googleClientId && !!config.googleClientSecret,
+      otp_configured: (config.smsProvider === 'fast2sms' && !!config.fast2smsKey) || (config.smsProvider === 'msg91' && !!config.msg91AuthKey && !!config.msg91TemplateId),
+    },
+    communication: {
+      email: { configured: !!config.resendKey && !!config.mailFrom, last_error: null },
+      sms: { configured: (config.smsProvider === 'fast2sms' && !!config.fast2smsKey) || (config.smsProvider === 'msg91' && !!config.msg91AuthKey), provider: config.smsProvider || 'none' },
+      whatsapp: { configured: !!config.whatsappToken && !!config.whatsappPhoneId && !!config.whatsappTemplate },
+    },
+    last_test: get('config_last_test') || null,
+  });
+});
+
+catalogRouter.put('/website-config', requirePerm('settings'), (req, res) => {
+  const upsert = (key, value) => {
+    db.prepare("INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").run(key, String(value ?? ''), nowIso());
+  };
+  if (req.body?.upi_vpa !== undefined) upsert('upi_vpa', String(req.body.upi_vpa).trim());
+  if (req.body?.upi_payee_name !== undefined) upsert('upi_payee_name', String(req.body.upi_payee_name).trim());
+  // store a settings history snapshot
+  db.prepare('INSERT INTO settings_history (snapshot, admin_email, created_at) VALUES (?, ?, ?)').run(JSON.stringify(req.body || {}), req.admin.email, nowIso());
+  audit(req.admin.email, req.admin.role, 'website_config_update', req.body || {});
+  res.json({ ok: true });
+});
+
+catalogRouter.post('/website-config/test', requirePerm('settings'), async (req, res) => {
+  const channel = String(req.body?.channel || '');
+  const to = String(req.body?.to || '').trim();
+  if (!to) return res.status(400).json({ error: 'Destination is required.' });
+  if (channel === 'email') {
+    const { sendEmail } = await import('./services.js');
+    const r = await sendEmail({ to, subject: 'Jaiswal Utensils test message', text: 'This is a test message from the owner portal.' });
+    db.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('config_last_test', ?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at").run(JSON.stringify({ channel, status: r.status, error: r.error, at: nowIso() }), nowIso());
+    return res.json(r);
+  }
+  return res.status(400).json({ error: 'Unsupported test channel.' });
 });

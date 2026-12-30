@@ -516,3 +516,128 @@ CREATE INDEX IF NOT EXISTS idx_login_ip ON login_attempts(ip);
 CREATE INDEX IF NOT EXISTS idx_login_created ON login_attempts(created_at);
   `);
 } catch (e) { console.error('index creation:', e?.message); }
+
+// ---------- Owner portal upgrade migrations (idempotent) ----------
+try {
+  // Enhance activity table with centralised event schema columns.
+  const actCols = db.prepare('PRAGMA table_info(activity)').all().map((c) => c.name);
+  const addAct = (col, def) => { if (!actCols.includes(col)) db.exec(`ALTER TABLE activity ADD COLUMN ${col} ${def}`); };
+  addAct('event_id', 'TEXT');
+  addAct('display_name', 'TEXT');
+  addAct('phone', 'TEXT');
+  addAct('email', 'TEXT');
+  addAct('qty', 'INTEGER');
+  addAct('event_source', "TEXT DEFAULT 'server'");
+  addAct('idempotency_key', 'TEXT');
+  try { db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_activity_idempotency ON activity(idempotency_key) WHERE idempotency_key IS NOT NULL'); } catch (e) {}
+  try { db.exec('CREATE INDEX IF NOT EXISTS idx_activity_customer_type ON activity(customer_id, type)'); } catch (e) {}
+  try { db.exec('CREATE INDEX IF NOT EXISTS idx_activity_product_type ON activity(product_id, type)'); } catch (e) {}
+  try { db.exec('CREATE INDEX IF NOT EXISTS idx_activity_type_created ON activity(type, created_at)'); } catch (e) {}
+} catch (e) { console.error('activity migration:', e?.message); }
+
+// request_events timeline table
+try {
+  db.exec(`CREATE TABLE IF NOT EXISTS request_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    request_id INTEGER NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
+    status TEXT NOT NULL,
+    note TEXT,
+    actor TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+  db.exec('CREATE INDEX IF NOT EXISTS idx_request_events_request ON request_events(request_id)');
+} catch (e) { console.error('request_events table:', e?.message); }
+
+// Expand requests table constraints + new columns by recreating if needed.
+try {
+  const cols = db.prepare('PRAGMA table_info(requests)').all().map((c) => c.name);
+  // If 'version' column missing, rebuild table with expanded schema.
+  if (!cols.includes('version')) {
+    db.exec('BEGIN IMMEDIATE');
+    db.exec(`CREATE TABLE requests_new (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ref_no TEXT NOT NULL UNIQUE,
+      order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+      customer_id INTEGER,
+      type TEXT NOT NULL CHECK (type IN ('cancel', 'return', 'exchange')),
+      product_id INTEGER,
+      variant_id INTEGER,
+      qty INTEGER,
+      reason TEXT,
+      description TEXT,
+      photo_url TEXT,
+      status TEXT NOT NULL DEFAULT 'requested' CHECK (status IN ('requested','under_review','approved','rejected','return_instructions_issued','awaiting_pickup','in_transit','received','inspection_pending','accepted','refund_processing','refunded','exchange_processing','replacement_dispatched','completed','cancelled','resolved')),
+      resolution_note TEXT,
+      internal_note TEXT,
+      refund_amount INTEGER NOT NULL DEFAULT 0,
+      refund_status TEXT NOT NULL DEFAULT 'none' CHECK (refund_status IN ('none','pending','processing','refunded','failed','manually_confirmed')),
+      refund_ref TEXT,
+      refund_mode TEXT,
+      version INTEGER NOT NULL DEFAULT 1,
+      courier_name TEXT,
+      awb TEXT,
+      tracking_url TEXT,
+      pickup_date TEXT,
+      pickup_address TEXT,
+      handover_instructions TEXT,
+      courier_status TEXT,
+      received_at TEXT,
+      received_by TEXT,
+      package_condition TEXT,
+      received_qty INTEGER,
+      inspection_outcome TEXT,
+      inspection_notes TEXT,
+      inspection_at TEXT,
+      inspection_by TEXT,
+      exchange_product_id INTEGER,
+      exchange_variant_id INTEGER,
+      exchange_qty INTEGER,
+      price_difference INTEGER,
+      replacement_order_no TEXT,
+      dispatch_status TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      resolved_at TEXT,
+      resolved_by TEXT
+    )`);
+    // copy
+    const oldCols = cols.join(', ');
+    db.exec(`INSERT INTO requests_new (id, ref_no, order_id, customer_id, type, product_id, variant_id, qty, reason, description, photo_url, status, resolution_note, internal_note, refund_amount, refund_status, refund_ref, refund_mode, created_at, updated_at, resolved_at, resolved_by)
+            SELECT id, ref_no, order_id, customer_id, type, product_id, variant_id, qty, reason, description, photo_url, status, resolution_note, internal_note, refund_amount, refund_status, refund_ref, refund_mode, created_at, updated_at, resolved_at, resolved_by FROM requests`);
+    db.exec('DROP TABLE requests');
+    db.exec('ALTER TABLE requests_new RENAME TO requests');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_requests_order ON requests(order_id)');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_requests_status ON requests(status)');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_requests_type ON requests(type)');
+    db.exec('COMMIT');
+  } else {
+    // add any missing columns (idempotent)
+    const newCols = db.prepare('PRAGMA table_info(requests)').all().map((c) => c.name);
+    const addReq = (col, def) => { if (!newCols.includes(col)) db.exec(`ALTER TABLE requests ADD COLUMN ${col} ${def}`); };
+    addReq('version', 'INTEGER NOT NULL DEFAULT 1');
+    addReq('courier_name', 'TEXT');
+    addReq('awb', 'TEXT');
+    addReq('tracking_url', 'TEXT');
+    addReq('pickup_date', 'TEXT');
+    addReq('pickup_address', 'TEXT');
+    addReq('handover_instructions', 'TEXT');
+    addReq('courier_status', 'TEXT');
+    addReq('received_at', 'TEXT');
+    addReq('received_by', 'TEXT');
+    addReq('package_condition', 'TEXT');
+    addReq('received_qty', 'INTEGER');
+    addReq('inspection_outcome', 'TEXT');
+    addReq('inspection_notes', 'TEXT');
+    addReq('inspection_at', 'TEXT');
+    addReq('inspection_by', 'TEXT');
+    addReq('exchange_product_id', 'INTEGER');
+    addReq('exchange_variant_id', 'INTEGER');
+    addReq('exchange_qty', 'INTEGER');
+    addReq('price_difference', 'INTEGER');
+    addReq('replacement_order_no', 'TEXT');
+    addReq('dispatch_status', 'TEXT');
+  }
+} catch (e) { console.error('requests migration:', e?.message); try { db.exec('ROLLBACK'); } catch {} }
+
+// customer_notes index
+try { db.exec('CREATE INDEX IF NOT EXISTS idx_customer_notes_customer ON customer_notes(customer_id)'); } catch (e) {}
