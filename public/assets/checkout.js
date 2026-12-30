@@ -32,6 +32,14 @@
         disabled: false,
       });
     }
+    if (!cfg.online.razorpay && !cfg.online.upiQr) {
+      options.push({
+        value: "online",
+        title: "Pay online (UPI, card, netbanking)",
+        desc: "Online payment is being set up. Please use Cash on Delivery for now, or call +91 96215 74734.",
+        disabled: true,
+      });
+    }
     // Pick the first available option by default when nothing is selected
     var available = options.filter(function (o) { return !o.disabled; });
     if (!selectedMethod || !available.some(function (o) { return o.value === selectedMethod; })) {
