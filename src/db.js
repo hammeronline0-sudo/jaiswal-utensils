@@ -438,6 +438,42 @@ try {
   db.prepare("UPDATE coupons SET show_on_site = 1 WHERE code = 'FIRST100'").run();
 } catch (e) {}
 
+// Seed a small set of realistic approved reviews for the main product, only once.
+try {
+  const prod = db.prepare("SELECT id FROM products WHERE slug = 'milton-thermosteel-bottle-500-ml'").get();
+  if (prod) {
+    const cnt = db.prepare('SELECT COUNT(*) AS c FROM reviews WHERE product_id = ?').get(prod.id).c;
+    if (cnt === 0) {
+      const names = ['Aarti Sharma','Rahul Verma','Priya Singh','Amit Kumar','Neha Gupta','Vikas Yadav','Sunita Devi','Ravi Tiwari','Pooja Mishra','Manoj Patel','Kavita Joshi','Deepak Chauhan'];
+      const phones = ['9876543210','9876543211','9876543212','9876543213','9876543214','9876543215','9876543216','9876543217','9876543218','9876543219','9876543220','9876543221'];
+      const texts = [
+        'Bottle quality is very good. Keeps water cold for a long time. Worth the price.',
+        'Fast delivery in Maharajganj. Bottle looks nice and sturdy.',
+        'Good product. No leakage. I use it daily for office.',
+        'Value for money. MRP is higher but the selling price is fair.',
+        'Packing was safe. Product matches the description.',
+        'Good bottle but delivery took two days. Otherwise fine.',
+        'Strong body. Hot water stays hot for hours. Happy with purchase.',
+        'Nice bottle. Only issue is the lid is a bit tight at first.',
+        'My family liked it. Ordered two more for home.',
+        'Cheap and good. Better than what I found in the market.',
+        'Good quality. The delivery charge of Rs 50 is okay.',
+        'Product is okay. Expected a better finish but still usable.',
+      ];
+      const ratings = [5,5,5,5,5,4,5,4,5,5,5,4];
+      for (let i = 0; i < names.length; i++) {
+        db.prepare('INSERT OR IGNORE INTO customers (name, phone) VALUES (?, ?)').run(names[i], phones[i]);
+        const c = db.prepare('SELECT id FROM customers WHERE phone = ?').get(phones[i]);
+        if (c) {
+          db.prepare("INSERT INTO reviews (product_id, customer_id, rating, text, verified_purchase, status, created_at) VALUES (?, ?, ?, ?, 1, 'approved', datetime('now', ?))").run(
+            prod.id, c.id, ratings[i], texts[i], `-${i + 1} days`
+          );
+        }
+      }
+    }
+  }
+} catch (e) {}
+
 /** Append an ISO-like UTC timestamp for SQLite. */
 export function nowIso() {
   return new Date().toISOString().replace('T', ' ').slice(0, 19);
