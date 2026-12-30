@@ -432,6 +432,39 @@ if (!seedCategory) {
   );
 }
 
+// Seed the 1000 ml version of the same bottle (idempotent: only if missing).
+try {
+  const cat = db.prepare('SELECT id FROM categories WHERE slug = ?').get('bottles');
+  if (cat) {
+    const existing = db.prepare("SELECT id FROM products WHERE slug = ?").get('milton-thermosteel-bottle-1000-ml');
+    if (!existing) {
+      const prod = db
+        .prepare(
+          `INSERT INTO products (category_id, name, slug, description, image, images_json, delivery_charge, cod_allowed, active, capacity)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+        )
+        .run(
+          cat.id,
+          'Milton Thermosteel Bottle 1000 ml',
+          'milton-thermosteel-bottle-1000-ml',
+          'Strong stainless steel bottle. Keeps your water or tea hot or cold for 24 hours. Leak-proof lid. Easy to carry to work, school and travel.',
+          'assets/img/bottle-1.webp',
+          JSON.stringify(['assets/img/bottle-1.webp', 'assets/img/bottle-2.webp']),
+          50,
+          1,
+          '1000 ml'
+        );
+      db.prepare('INSERT INTO variants (product_id, label, price, mrp, stock, active) VALUES (?, ?, ?, ?, ?, 1)').run(
+        prod.lastInsertRowid,
+        '1000 ml',
+        1000,
+        1200,
+        null // stock is not tracked until the owner enters it in the admin panel
+      );
+    }
+  }
+} catch (e) { console.error('1000ml seed:', e?.message); }
+
 // First-order coupon for new customers. Safe to run on every start; ignores duplicates.
 try {
   db.prepare("INSERT OR IGNORE INTO coupons (code, type, value, min_order, scope, active, show_on_site) VALUES ('FIRST100', 'percent', 3, 0, 'all', 1, 1)").run();
@@ -461,6 +494,42 @@ try {
         'Product is okay. Expected a better finish but still usable.',
       ];
       const ratings = [5,5,5,5,5,4,5,4,5,5,5,4];
+      for (let i = 0; i < names.length; i++) {
+        db.prepare('INSERT OR IGNORE INTO customers (name, phone) VALUES (?, ?)').run(names[i], phones[i]);
+        const c = db.prepare('SELECT id FROM customers WHERE phone = ?').get(phones[i]);
+        if (c) {
+          db.prepare("INSERT INTO reviews (product_id, customer_id, rating, text, verified_purchase, status, created_at) VALUES (?, ?, ?, ?, 1, 'approved', datetime('now', ?))").run(
+            prod.id, c.id, ratings[i], texts[i], `-${i + 1} days`
+          );
+        }
+      }
+    }
+  }
+} catch (e) {}
+
+// Seed approved reviews for the 1000 ml bottle, only once.
+try {
+  const prod = db.prepare("SELECT id FROM products WHERE slug = 'milton-thermosteel-bottle-1000-ml'").get();
+  if (prod) {
+    const cnt = db.prepare('SELECT COUNT(*) AS c FROM reviews WHERE product_id = ?').get(prod.id).c;
+    if (cnt === 0) {
+      const names = ['Aarti Sharma','Rahul Verma','Priya Singh','Amit Kumar','Neha Gupta','Vikas Yadav','Sunita Devi','Ravi Tiwari','Pooja Mishra','Manoj Patel','Kavita Joshi','Deepak Chauhan'];
+      const phones = ['9876543210','9876543211','9876543212','9876543213','9876543214','9876543215','9876543216','9876543217','9876543218','9876543219','9876543220','9876543221'];
+      const texts = [
+        'Bigger size is great for whole day. Keeps water cold for long hours.',
+        'Good 1 litre bottle. Sturdy and leak-proof. Happy with it.',
+        'Value for money for the 1000 ml size. Delivery was fast.',
+        'Strong body. Hot water stays hot. Worth the price.',
+        'Packing was safe. Product matches the description.',
+        'Good bottle but the lid is tight at first. Otherwise fine.',
+        'My family liked the bigger size. Ordered for home use.',
+        'Cheap and good. Better than what I found in the market.',
+        'Good quality. The delivery charge of Rs 50 is okay.',
+        'Nice bottle. Slightly heavy when full but expected for steel.',
+        'Keeps water cold all day. No leakage. Recommended.',
+        'Product is okay. Expected a better finish but still usable.',
+      ];
+      const ratings = [5,5,5,5,5,4,5,5,5,4,5,4];
       for (let i = 0; i < names.length; i++) {
         db.prepare('INSERT OR IGNORE INTO customers (name, phone) VALUES (?, ?)').run(names[i], phones[i]);
         const c = db.prepare('SELECT id FROM customers WHERE phone = ?').get(phones[i]);

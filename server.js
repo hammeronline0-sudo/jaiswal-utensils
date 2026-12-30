@@ -659,7 +659,7 @@ app.get('/api/products', (req, res) => {
   const sort = String(req.query.sort || '').trim();
   const inStockOnly = req.query.in_stock === '1';
   const page = Math.max(1, Number(req.query.page) || 1);
-  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 0));
+  const limit = Math.min(100, Math.max(0, Number(req.query.limit) || 0));
   const cacheKey = `products:list:${q}|${category}|${sort}|${inStockOnly}|${page}|${limit}`;
   const cached = cacheGet(cacheKey);
   if (cached) return res.json(cached);
