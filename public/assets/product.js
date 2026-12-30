@@ -209,11 +209,40 @@
       renderGallery(product);
       renderInfo();
       loadReviews();
+      loadRelated(product);
     } catch (e) {
       $("loading").hidden = true;
       $("error-box").hidden = false;
       $("error-box").innerHTML = JU.escapeHtml(e.message) + ' <a href="/#shop">Back to shop</a>';
     }
+  }
+
+  async function loadRelated(p) {
+    var sec = $("related-section");
+    var grid = $("related-grid");
+    if (!sec || !grid || !p.category || !p.category.slug) return;
+    try {
+      var list = await JU.api("/api/products?category=" + encodeURIComponent(p.category.slug));
+      var picks = list.filter(function (x) { return x.id !== p.id; }).slice(0, 4);
+      if (!picks.length) return;
+      grid.innerHTML = picks.map(function (q) {
+        var active = q.variants.filter(function (v) { return v.active; });
+        var v = active[0];
+        var off = v && v.mrp > v.price ? Math.round(((v.mrp - v.price) / v.mrp) * 100) : 0;
+        return (
+          '<a class="product-card" href="product.html?id=' + q.id + '">' +
+          '<div class="card-img"><img src="' + JU.escapeHtml(q.image) + '" alt="' + JU.escapeHtml(q.name) + '" loading="lazy"></div>' +
+          '<div class="card-body">' +
+          (q.category ? '<span class="card-cat">' + JU.escapeHtml(q.category.name) + '</span>' : "") +
+          '<span class="card-name">' + JU.escapeHtml(q.name) + '</span>' +
+          '<div class="card-price"><span class="price">' + JU.money(q.price) + '</span>' +
+          (q.mrp > q.price ? '<span class="mrp">' + JU.money(q.mrp) + '</span>' : "") +
+          (off ? '<span class="off-badge">' + off + "% OFF</span>" : "") +
+          "</div></div></a>"
+        );
+      }).join("");
+      sec.hidden = false;
+    } catch (e) {}
   }
 
   init();

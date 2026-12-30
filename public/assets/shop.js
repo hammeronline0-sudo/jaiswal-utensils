@@ -101,6 +101,36 @@
     state.category = initialCat;
   }
 
+  function renderFeatured(list) {
+    var grid = $("featured-grid");
+    var sec = $("featured-section");
+    if (!grid || !sec) return;
+    var picks = list.filter(function (p) { return p.featured || p.best_seller || p.new_arrival; });
+    if (!picks.length) picks = list.slice(0, 4);
+    if (!picks.length) { sec.hidden = true; return; }
+    sec.hidden = false;
+    grid.innerHTML = picks.map(function (p) {
+      var active = p.variants.filter(function (v) { return v.active; });
+      var v = active[0];
+      var off = v && v.mrp > v.price ? Math.round(((v.mrp - v.price) / v.mrp) * 100) : 0;
+      return (
+        '<a class="product-card" href="product.html?id=' + p.id + '">' +
+        '<div class="card-img"><img src="' + JU.escapeHtml(p.image) + '" alt="' + JU.escapeHtml(p.name) + '" loading="lazy"></div>' +
+        '<div class="card-body">' +
+        (p.category ? '<span class="card-cat">' + JU.escapeHtml(p.category.name) + '</span>' : "") +
+        (p.new_arrival ? '<span class="off-badge" style="background:#7c3aed">NEW</span> ' : "") +
+        (p.best_seller ? '<span class="off-badge" style="background:#ea580c">BEST SELLER</span> ' : "") +
+        '<span class="card-name">' + JU.escapeHtml(p.name) + '</span>' +
+        '<div class="card-price"><span class="price">' + JU.money(p.price) + '</span>' +
+        (p.mrp > p.price ? '<span class="mrp">' + JU.money(p.mrp) + '</span>' : "") +
+        (off ? '<span class="off-badge">' + off + "% OFF</span>" : "") +
+        "</div></div></a>"
+      );
+    }).join("");
+  }
   JU.refreshHeader();
-  loadCategories().then(loadProducts);
+  loadCategories().then(function () {
+    loadProducts();
+    JU.api("/api/products").then(renderFeatured).catch(function () {});
+  });
 })();
