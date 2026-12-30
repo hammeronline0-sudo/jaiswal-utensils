@@ -55,6 +55,7 @@
       '<div class="btn-row">' +
       '<button class="btn" type="button" id="add-to-cart"' + (v.in_stock ? "" : " disabled") + ">" + (v.in_stock ? "Add to cart" : "Out of stock") + "</button>" +
       '<button class="btn secondary" type="button" id="buy-now"' + (v.in_stock ? "" : " disabled") + '>Buy now</button>' +
+      '<button class="btn ghost small" type="button" id="share-btn">Share</button>' +
       "</div>" +
       '<p class="trust">' +
       (p.cod_allowed
@@ -78,6 +79,17 @@
     var buyBtn = $("buy-now");
     if (buyBtn) {
       buyBtn.addEventListener("click", function () { addToCart(true); });
+    }
+    var shareBtn = $("share-btn");
+    if (shareBtn) {
+      shareBtn.addEventListener("click", function () {
+        var url = location.href;
+        if (navigator.share) {
+          navigator.share({ title: document.title, url: url }).catch(function () {});
+        } else {
+          navigator.clipboard.writeText(url).then(function () { shareBtn.textContent = "Link copied"; setTimeout(function () { shareBtn.textContent = "Share"; }, 1400); }).catch(function () { prompt("Copy this link:", url); });
+        }
+      });
     }
   }
 

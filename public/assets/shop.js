@@ -62,6 +62,8 @@
           '<div class="card-img"><img src="' + JU.escapeHtml(p.image) + '" alt="' + JU.escapeHtml(p.name) + '" loading="lazy"></div>' +
           '<div class="card-body">' +
           (p.category ? '<span class="card-cat">' + JU.escapeHtml(p.category.name) + '</span>' : "") +
+          (p.new_arrival ? '<span class="off-badge" style="background:#7c3aed">NEW</span> ' : "") +
+          (p.best_seller ? '<span class="off-badge" style="background:#ea580c">BEST SELLER</span> ' : "") +
           '<span class="card-name">' + JU.escapeHtml(p.name) + '</span>' +
           '<div class="card-price"><span class="price">' + JU.money(p.price) + '</span>' +
           (p.mrp > p.price ? '<span class="mrp">' + JU.money(p.mrp) + '</span>' : "") +
