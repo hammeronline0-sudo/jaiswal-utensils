@@ -57,6 +57,7 @@
     { key: 'requests', label: 'Cancel / return requests', perm: 'requests_view' },
     { key: 'payments', label: 'Payments & refunds', perm: 'payments' },
     { key: 'products', label: 'Products', perm: 'products' },
+    { key: 'inventory', label: 'Stock / Inventory', perm: 'inventory' },
     { key: 'categories', label: 'Categories', perm: 'products' },
     { key: 'settings', label: 'Store settings', perm: 'settings' },
     { key: 'staff', label: 'Staff & security', perm: 'staff' },
@@ -665,7 +666,7 @@
         try {
           await call('/api/admin/inventory/adjust', { method: 'POST', body: { variant_id: variantId, mode: $('am').value, value: Number($('av').value), type: $('at').value, reason: $('ar').value } });
           S.toast('Stock updated', 'ok'); S.closeModal(); load();
-        } catch (e) {}
+        } catch (e) { S.toast((e && e.message) || 'Could not update stock.', 'error'); }
       });
     }
     load();
