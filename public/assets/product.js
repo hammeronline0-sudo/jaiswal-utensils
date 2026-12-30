@@ -219,6 +219,42 @@
     } catch (e) {}
   }
 
+  function injectProductSchema(p, cfg) {
+    try {
+      var v = selectedVariant();
+      var offer = {
+        '@type': 'Offer',
+        priceCurrency: 'INR',
+        price: v.price,
+        availability: v.in_stock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+        url: location.href,
+      };
+      var schema = {
+        '@context': 'https://schema.org',
+        '@type': 'Product',
+        name: p.name,
+        description: p.description || '',
+        image: (p.images && p.images.length) ? p.images : [p.image],
+        sku: p.sku || undefined,
+        brand: p.brand ? { '@type': 'Brand', name: p.brand } : undefined,
+        offers: offer,
+      };
+      if (p.rating && p.rating.count) {
+        schema.aggregateRating = {
+          '@type': 'AggregateRating',
+          ratingValue: p.rating.average,
+          reviewCount: p.rating.count,
+        };
+      }
+      // remove undefined
+      Object.keys(schema).forEach(function (k) { if (schema[k] === undefined) delete schema[k]; });
+      var script = document.createElement('script');
+      script.type = 'application/ld+json';
+      script.textContent = JSON.stringify(schema);
+      document.head.appendChild(script);
+    } catch (e) {}
+  }
+
   async function init() {
     JU.refreshHeader();
     var id = JU.qs("id");
@@ -238,6 +274,7 @@
       $("product").hidden = false;
       renderGallery(product);
       renderInfo();
+      injectProductSchema(product, cfg);
       loadReviews();
       loadRelated(product);
     } catch (e) {

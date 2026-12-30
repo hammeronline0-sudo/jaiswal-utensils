@@ -708,6 +708,7 @@ app.get('/api/products', (req, res) => {
   if (sort === 'price_asc') out.sort((a, b) => (a.price || 0) - (b.price || 0));
   else if (sort === 'price_desc') out.sort((a, b) => (b.price || 0) - (a.price || 0));
   else if (sort === 'name') out.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  else if (sort === 'newest') out.sort((a, b) => b.id - a.id);
 
   // Optional pagination. When limit is provided, return a paginated envelope; otherwise return array (back-compat).
   if (limit > 0) {

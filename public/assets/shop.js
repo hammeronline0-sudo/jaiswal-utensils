@@ -89,6 +89,7 @@
         var inStock = active.some(function (v) { return v.in_stock; });
         var v = active[0];
         var off = v && v.mrp > v.price ? Math.round(((v.mrp - v.price) / v.mrp) * 100) : 0;
+        var firstV = active[0];
         return (
           '<a class="product-card" href="product.html?id=' + p.id + '">' +
           '<div class="card-img"><img onerror="JU.onImgError(this)" src="' + JU.escapeHtml(p.image) + '" alt="' + JU.escapeHtml(p.name) + '" loading="lazy" decoding="async" width="400" height="400"></div>' +
@@ -103,11 +104,31 @@
           "</div>" +
           (p.rating && p.rating.count ? '<span class="card-rating">★ ' + JU.escapeHtml(p.rating.average) + ' (' + p.rating.count + ')</span>' : '') +
           '<span class="card-cod">' + (inStock ? (p.cod_allowed ? "Cash on Delivery available" : "Online payment only") : "Out of stock") + "</span>" +
+          (inStock && firstV ? '<button class="btn small" type="button" data-quickadd="' + firstV.id + '" style="margin-top:8px;width:100%;" onclick="event.preventDefault();event.stopPropagation();">Add to cart</button>' : '') +
           "</div></a>"
         );
       })
       .join("");
+    // wire quick-add buttons
+    Array.prototype.forEach.call(grid.querySelectorAll('[data-quickadd]'), function (btn) {
+      btn.addEventListener('click', async function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var vid = Number(btn.getAttribute('data-quickadd'));
+        btn.disabled = true; btn.textContent = 'Adding...';
+        try {
+          await JU.api('/api/cart/items', { method: 'POST', body: { variant_id: vid, qty: 1 } });
+          await JU.refreshHeader();
+          btn.textContent = 'Added';
+          setTimeout(function(){ btn.textContent='Add to cart'; btn.disabled=false; }, 1200);
+        } catch (err) {
+          alert(err.message);
+          btn.disabled = false; btn.textContent = 'Add to cart';
+        }
+      });
+    });
   }
+
+
 
   let searchTimer = null;
   let searchAbort = null;
