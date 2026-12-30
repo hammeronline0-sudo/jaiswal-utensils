@@ -2,69 +2,6 @@
   var $ = function (id) { return document.getElementById(id); };
   var state = { q: "", category: "", products: [], categories: [] };
 
-  function discountPct(p) {
-    if (!p.mrp || p.mrp <= p.price) return 0;
-    return Math.round(((p.mrp - p.price) / p.mrp) * 100);
-  }
-
-  async function loadConfigAndHero() {
-    try {
-      var cfg = await JU.getConfig();
-      var products = await JU.api("/api/products");
-      state.products = products;
-      if (!products.length) {
-        $("hero").hidden = true;
-        return;
-      }
-      var p = products[0];
-      var v = p.variants.filter(function (x) { return x.active; })[0] || p.variants[0];
-      var off = discountPct({ price: v.price, mrp: v.mrp });
-      $("hero").hidden = false;
-      $("hero").setAttribute("data-product", p.id);
-      $("hero-info").innerHTML =
-        '<span class="tag">' + (v.in_stock ? "Available now" : "Out of stock") + '</span>' +
-        '<h1>' + JU.escapeHtml(p.name) + '</h1>' +
-        '<p class="desc">' + JU.escapeHtml(p.description) + '</p>' +
-        '<div class="price-row"><span class="price">' + JU.money(v.price) + '</span>' +
-        (v.mrp > v.price ? '<span class="mrp">' + JU.money(v.mrp) + '</span><span class="off-badge">' + off + '% OFF</span>' : "") +
-        '</div>' +
-        '<p class="price-note">' + (v.mrp > v.price ? '<span class="save">You save ' + JU.money(v.mrp - v.price) + '.</span> ' : "") +
-        JU.escapeHtml(v.label) + '. Home delivery charge: ' + JU.money(p.delivery_charge) + '.</p>' +
-        '<div class="btn-row">' +
-        '<button class="btn" type="button" id="hero-add"' + (v.in_stock ? "" : " disabled") + '>' + (v.in_stock ? "Add to cart" : "Out of stock") + '</button>' +
-        '<a class="btn secondary" href="product.html?id=' + p.id + '">View details</a>' +
-        '</div>' +
-        '<p class="trust"><strong>' + (p.cod_allowed ? "Cash on Delivery available" : "Online payment only") + '</strong>' +
-        (p.cod_allowed ? " up to " + JU.money(cfg.codLimit) + ". Pay when the bottle reaches you." : ". Pay online to place the order.") + '</p>';
-
-      $("hero-add").addEventListener("click", async function () {
-        var btn = this;
-        btn.disabled = true;
-        try {
-          await JU.api("/api/cart/items", { method: "POST", body: { variant_id: v.id, qty: Math.min(v.stock == null ? 10 : Math.max(1, v.stock), 10) } });
-          await JU.refreshHeader();
-          location.href = "cart.html";
-        } catch (err) {
-          alert(err.message);
-          btn.disabled = false;
-        }
-      });
-
-      Array.prototype.forEach.call(document.querySelectorAll("#hero-thumbs .thumb"), function (btn) {
-        btn.addEventListener("click", function () {
-          $("main-photo").src = btn.getAttribute("data-src");
-          Array.prototype.forEach.call(document.querySelectorAll("#hero-thumbs .thumb"), function (b) { b.classList.remove("active"); });
-          btn.classList.add("active");
-        });
-      });
-
-      // Hide the video and features blocks only if the real featured product is missing.
-      $("hero-wrap").hidden = false;
-    } catch (e) {
-      $("hero").hidden = true;
-    }
-  }
-
   async function loadCategories() {
     try {
       state.categories = await JU.api("/api/categories");
@@ -159,6 +96,5 @@
   }
 
   JU.refreshHeader();
-  loadConfigAndHero();
   loadCategories().then(loadProducts);
 })();

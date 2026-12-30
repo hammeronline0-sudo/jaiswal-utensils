@@ -89,7 +89,7 @@
     try {
       await JU.api("/api/cart/items", { method: "POST", body: { variant_id: v.id, qty: qty, buy_now: goToCart } });
       await JU.refreshHeader();
-      if (goToCart) location.href = "cart.html";
+      if (goToCart) location.href = "checkout.html";
       else {
         var btn = $("add-to-cart");
         if (btn) {

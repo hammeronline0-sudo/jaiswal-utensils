@@ -586,14 +586,23 @@ app.post('/api/cart/items', (req, res) => {
   if (!v || !v.active || !v.p_active) return res.status(404).json({ error: 'Product is not available.' });
   if (v.stock !== null && v.stock <= 0) return res.status(409).json({ error: 'This item is out of stock.' });
 
-  const existing = db.prepare('SELECT qty FROM cart_items WHERE owner_key = ? AND variant_id = ?').get(key, variantId);
-  const newQty = Math.min(10, (existing?.qty || 0) + qty);
-  if (v.stock !== null && newQty > v.stock) return res.status(409).json({ error: `Only ${v.stock} left in stock.` });
   db.prepare('INSERT INTO carts (owner_key, updated_at) VALUES (?, ?) ON CONFLICT(owner_key) DO UPDATE SET updated_at = excluded.updated_at').run(key, nowIso());
+  if (req.body?.buy_now) {
+    db.prepare('DELETE FROM cart_items WHERE owner_key = ?').run(key);
+  } else {
+    const old = db.prepare('SELECT qty FROM cart_items WHERE owner_key = ? AND variant_id = ?').get(key, variantId);
+    if (old) {
+      const mergedQty = Math.min(10, old.qty + qty);
+      if (v.stock !== null && mergedQty > v.stock) return res.status(409).json({ error: `Only ${v.stock} left in stock.` });
+      db.prepare('UPDATE cart_items SET qty = ? WHERE owner_key = ? AND variant_id = ?').run(mergedQty, key, variantId);
+      logActivity(req, 'add_to_cart', { productId: v.product_id, variantId, meta: { qty } });
+      return res.json(getCart(key));
+    }
+  }
   db.prepare(
     `INSERT INTO cart_items (owner_key, variant_id, qty) VALUES (?, ?, ?)
      ON CONFLICT(owner_key, variant_id) DO UPDATE SET qty = excluded.qty`
-  ).run(key, variantId, newQty);
+  ).run(key, variantId, qty);
   logActivity(req, req.body?.buy_now ? 'buy_now' : 'add_to_cart', { productId: v.product_id, variantId, meta: { qty } });
   res.json(getCart(key));
 });
