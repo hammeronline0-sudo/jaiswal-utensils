@@ -77,6 +77,7 @@
         ? "<strong>Cash on Delivery available</strong> when the order total is up to " + JU.money(cfg.codLimit) + "."
         : "<strong>Online payment only.</strong> Cash on Delivery is not allowed for this product.") +
       (cfg.online.razorpay || cfg.online.upiQr ? " Online payment is also available." : "") +
+      " Easy returns on damaged or defective items." +
       "</p>" +
       '<p class="trust"><a class="link" href="contact.html">Need help? Contact us</a></p>';
 
@@ -150,6 +151,8 @@
     var images = p.images && p.images.length ? p.images : [p.image];
     $("main-photo").src = images[0];
     $("main-photo").alt = p.name;
+    $("main-photo").style.cursor = 'zoom-in';
+    $("main-photo").addEventListener('click', function () { openLightbox($("main-photo").src, p.name); });
     $("thumbs").innerHTML = images
       .map(function (src, i) {
         return '<button class="thumb' + (i === 0 ? " active" : "") + '" type="button" data-src="' + JU.escapeHtml(src) + '"><img onerror="JU.onImgError(this)" src="' + JU.escapeHtml(src) + '" alt="' + JU.escapeHtml(p.name) + '"></button>';
@@ -162,6 +165,21 @@
         btn.classList.add("active");
       });
     });
+  }
+
+  function openLightbox(src, alt) {
+    var lb = document.getElementById('img-lightbox');
+    if (!lb) {
+      lb = document.createElement('div');
+      lb.id = 'img-lightbox';
+      lb.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;cursor:zoom-out;';
+      lb.innerHTML = '<img style="max-width:90vw;max-height:90vh;object-fit:contain;border-radius:8px;" alt="">';
+      lb.addEventListener('click', function () { lb.style.display = 'none'; });
+      document.body.appendChild(lb);
+    }
+    lb.querySelector('img').src = src;
+    lb.querySelector('img').alt = alt || '';
+    lb.style.display = 'flex';
   }
 
   async function loadReviews() {

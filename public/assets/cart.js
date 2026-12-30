@@ -42,6 +42,28 @@
       '<div class="summary-row total"><span>Total</span><span>' + JU.money(cart.total) + "</span></div>";
 
     $("delivery-note").textContent = "Delivery is " + JU.money(cart.delivery) + " inside Maharajganj. For courier outside Maharajganj, we call you to confirm the courier charge before we send the order.";
+    // Free delivery progress
+    var fdEl = document.getElementById('free-delivery-progress');
+    if (!fdEl) {
+      fdEl = document.createElement('div');
+      fdEl.id = 'free-delivery-progress';
+      fdEl.className = 'notice mt';
+      var summaryPanel = $("items").closest('.panel');
+      if (summaryPanel && summaryPanel.nextSibling) summaryPanel.parentNode.insertBefore(fdEl, summaryPanel.nextSibling);
+      else if (summaryPanel) summaryPanel.parentNode.appendChild(fdEl);
+    }
+    if (cart.free_delivery_threshold && cart.subtotal < cart.free_delivery_threshold && cart.items.length) {
+      var need = cart.free_delivery_threshold - cart.subtotal;
+      fdEl.className = 'notice warn mt';
+      fdEl.innerHTML = 'Add <strong>' + JU.money(need) + '</strong> more for free home delivery.';
+      fdEl.hidden = false;
+    } else if (cart.free_delivery_threshold && cart.delivery === 0 && cart.items.length) {
+      fdEl.className = 'notice mt';
+      fdEl.innerHTML = '<strong>Free home delivery applied.</strong>';
+      fdEl.hidden = false;
+    } else {
+      fdEl.hidden = true;
+    }
 
     $("coupon-applied").hidden = !cart.coupon;
     if (cart.coupon) {
