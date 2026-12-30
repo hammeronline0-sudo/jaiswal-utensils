@@ -9,6 +9,7 @@ import {
   sendEmail,
   razorpayEnabled,
   razorpayRefund,
+  safeEqual,
 } from './services.js';
 import {
   ORDER_STATUSES,
@@ -138,7 +139,7 @@ adminRouter.post('/setup', (req, res) => {
   const email = String(req.body?.email || '').trim().toLowerCase();
   const name = String(req.body?.name || 'Owner').trim().slice(0, 80);
   const password = String(req.body?.password || '');
-  if (!config.setupCode || code !== String(config.setupCode).toUpperCase()) return res.status(403).json({ error: 'Setup code is not correct. The code is printed in the server log.' });
+  if (!config.setupCode || !safeEqual(code, String(config.setupCode).toUpperCase())) return res.status(403).json({ error: 'Setup code is not correct. The code is printed in the server log.' });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Please enter a valid email address.' });
   if (password.length < 10) return res.status(400).json({ error: 'Password must have at least 10 characters.' });
   const info = db.prepare("INSERT INTO admin_users (email, name, password_hash, role, active) VALUES (?, ?, ?, 'owner', 1)").run(email, name, hashPassword(password));
@@ -163,13 +164,18 @@ adminRouter.post('/login', (req, res) => {
   const ok = admin && verifyPassword(password, admin.password_hash);
   db.prepare('INSERT INTO login_attempts (email, ip, success, created_at) VALUES (?, ?, ?, ?)').run(email, ip, ok ? 1 : 0, nowIso());
   if (!ok) return res.status(401).json({ error: 'Email or password is not correct.' });
-  const { session } = currentAdmin(req, res, true);
-  db.prepare('UPDATE sessions SET is_admin = 1, admin_user_id = ?, admin_role = ?, expires_at = ? WHERE id = ?').run(
+  // Regenerate the session id on login to prevent session fixation.
+  const oldSid = parseCookies(req).ju_sid;
+  if (oldSid) db.prepare('DELETE FROM sessions WHERE id = ?').run(oldSid);
+  const newSid = crypto.randomBytes(32).toString('hex');
+  const expires = new Date(Date.now() + ADMIN_SESSION_HOURS * 3600000).toISOString().slice(0, 19).replace('T', ' ');
+  db.prepare('INSERT INTO sessions (id, customer_id, is_admin, admin_user_id, admin_role, expires_at) VALUES (?, NULL, 1, ?, ?, ?)').run(
+    newSid,
     admin.id,
     admin.role,
-    new Date(Date.now() + ADMIN_SESSION_HOURS * 3600000).toISOString().slice(0, 19).replace('T', ' '),
-    session.id
+    expires
   );
+  setCookie(res, 'ju_sid', newSid, { maxAge: ADMIN_SESSION_HOURS * 3600, secure: req.secure || req.headers['x-forwarded-proto'] === 'https' });
   db.prepare('UPDATE admin_users SET last_login_at = ? WHERE id = ?').run(nowIso(), admin.id);
   audit(admin.email, admin.role, 'login', { ip });
   res.json({ ok: true, admin: { email: admin.email, name: admin.name, role: admin.role } });

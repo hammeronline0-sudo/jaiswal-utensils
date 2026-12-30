@@ -663,7 +663,7 @@ catalogRouter.post('/upload', requirePerm('upload'), uploadMedia, (req, res) => 
 
 // ---------- public store info ----------
 catalogRouter.get('/config', requirePerm('dashboard'), (req, res) => {
-  res.json({ setupCode: config.setupCode, emailEnabled: !!config.resendKey, whatsappEnabled: !!config.whatsappToken, razorpayEnabled: razorpayEnabled() });
+  res.json({ emailEnabled: !!config.resendKey, whatsappEnabled: !!config.whatsappToken, razorpayEnabled: razorpayEnabled() });
 });
 
 

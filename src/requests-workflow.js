@@ -74,6 +74,11 @@ function canTransition(type, status, action) {
 }
 
 export function register(adminRouter) {
+  // Require an authenticated admin for every request under /requests.
+  adminRouter.use('/requests', (req, res, next) => {
+    if (!req.admin) return res.status(401).json({ error: 'Owner login is required.' });
+    next();
+  });
   // Enhanced list with pagination + filters
   adminRouter.get('/requests', (req, res) => {
     const type = String(req.query.type || '').trim();

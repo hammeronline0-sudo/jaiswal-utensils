@@ -996,6 +996,7 @@ app.post('/api/activity', (req, res) => {
 // ---------- checkout & payments ----------
 app.post('/api/checkout', async (req, res) => {
   loadSession(req, res, true);
+  if (!rateLimit('checkout:' + (req.ip || 'anon'), 10, 3600000)) return res.status(429).json({ error: 'Too many orders. Please try again later.' });
   const key = ownerKey(req, res);
   const cart = getCart(key);
   if (!cart.items.length) return res.status(400).json({ error: 'Your cart is empty.' });
