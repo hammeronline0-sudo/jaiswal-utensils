@@ -44,9 +44,12 @@
       <div class="panel">
         <h3 class="form-title">Order summary</h3>
         <div id="summary"></div>
-        <div class="coupon-row">
-          <input type="text" id="coupon-input" placeholder="Coupon code" aria-label="Coupon code" maxlength="24">
-          <button class="btn small" type="button" id="coupon-btn">Apply</button>
+        <div class="coupon-field">
+          <label for="coupon-input">Enter coupon code</label>
+          <div class="coupon-row">
+            <input type="text" id="coupon-input" placeholder="Write coupon code here" aria-label="Coupon code" maxlength="24" autocomplete="off">
+            <button class="btn small" type="button" id="coupon-btn">Apply</button>
+          </div>
         </div>
         <p class="small muted">Have a special code from our social media? Type it above and click Apply.</p>
         <div id="available-coupons" class="mt"></div>
