@@ -310,6 +310,7 @@ input:focus, select:focus, textarea:focus {
 .product-card .card-price .mrp { font-size: 0.85rem; color: var(--muted); text-decoration: line-through; }
 .product-card .card-rating { font-size: 0.8rem; color: var(--warn); font-weight: 600; }
 .product-card .card-cod { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+.product-card .quick-add-btn { margin-top: 10px; width: 100%; font-size: 0.85rem; font-weight: 700; padding: 8px 12px; min-height: 38px; }
 .off-badge {
   display: inline-block; background: var(--danger-soft); color: var(--danger);
   border: 1px solid #f5c6c0; font-size: 0.72rem; font-weight: 700;
@@ -864,6 +865,7 @@ img { max-width: 100%; height: auto; }
   .product-card .card-price .price { font-size: 1.05rem; }
   .product-card .card-cat { font-size: 0.66rem; }
   .product-card .card-rating, .product-card .card-cod { font-size: 0.72rem; }
+  .product-card .quick-add-btn { min-height: 36px; padding: 6px 8px; font-size: 0.78rem; margin-top: 8px; border-radius: 8px; white-space: nowrap; }
 
   /* Headings scale */
   h1 { font-size: 1.7rem; }

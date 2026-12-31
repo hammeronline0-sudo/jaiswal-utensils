@@ -104,7 +104,7 @@
           "</div>" +
           (p.rating && p.rating.count ? '<span class="card-rating">★ ' + JU.escapeHtml(p.rating.average) + ' (' + p.rating.count + ')</span>' : '') +
           '<span class="card-cod">' + (inStock ? (p.cod_allowed ? "Cash on Delivery available" : "Online payment only") : "Out of stock") + "</span>" +
-          (inStock && firstV ? '<button class="btn small" type="button" data-quickadd="' + firstV.id + '" style="margin-top:8px;width:100%;" onclick="event.preventDefault();event.stopPropagation();">Add to cart</button>' : '') +
+          (inStock && firstV ? '<button class="btn small quick-add-btn" type="button" data-quickadd="' + firstV.id + '" onclick="event.preventDefault();event.stopPropagation();">Add to cart</button>' : '') +
           "</div></a>"
         );
       })
