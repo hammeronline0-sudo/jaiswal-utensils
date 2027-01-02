@@ -7,7 +7,7 @@ export const config = {
   port: Number(process.env.PORT || 3000),
   host: process.env.HOST || '127.0.0.1',
   publicUrl: (process.env.PUBLIC_URL || 'http://127.0.0.1:3000').replace(/\/$/, ''),
-  codLimit: Number(process.env.COD_LIMIT ?? 1000),
+  codLimit: Number(process.env.COD_LIMIT ?? 1500),
   adminEmail: process.env.ADMIN_EMAIL || '',
   adminPassword: process.env.ADMIN_PASSWORD || '',
   setupCode: process.env.ADMIN_SETUP_CODE || crypto.randomBytes(4).toString('hex').toUpperCase(),

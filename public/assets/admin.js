@@ -52,6 +52,7 @@
 
   const SECTIONS = [
     { key: 'dashboard', label: 'Dashboard', perm: 'dashboard' },
+    { key: 'traffic', label: 'Website traffic', perm: 'traffic' },
     { key: 'notifications', label: 'Notifications', perm: 'notifications' },
     { key: 'orders', label: 'Orders', perm: 'orders' },
     { key: 'requests', label: 'Cancel / return requests', perm: 'requests_view' },
@@ -193,6 +194,8 @@
       ['Orders', d.statusCounts ? Object.values(d.statusCounts).reduce((a, b) => a + b, 0) : 0],
       ['Today orders', d.today.c],
       ['Today sales', money(d.today.s)],
+      ['Today page views', d.trafficToday ? d.trafficToday.page_views : 0],
+      ['Today visitors', d.trafficToday ? d.trafficToday.visitors : 0],
       ['Collected', money(d.sales.collected)],
       ['Net (collected - refunds)', money(d.sales.net)],
       ['COD due', money(d.codDue || 0)],
@@ -844,6 +847,30 @@
         '<p class="muted small mt">Wishlist and likes are not supported yet: shown as not available.</p>';
     }
     $('eg-run').addEventListener('click', run);
+    run();
+  };
+
+  // ---------- traffic ----------
+  S.sections.traffic = async function (body) {
+    body.innerHTML = '<div class="row-between"><h3>Website traffic</h3><div class="row"><label>From</label><input id="tr-from" type="date"><label>To</label><input id="tr-to" type="date"><button class="btn small" id="tr-run">Run</button></div></div><div id="tr-out" class="mt"></div>';
+    async function run() {
+      const params = new URLSearchParams();
+      if ($('tr-from').value) params.set('from', $('tr-from').value);
+      if ($('tr-to').value) params.set('to', $('tr-to').value);
+      const d = await call('/api/admin/traffic?' + params.toString());
+      const t = d.totals || {};
+      const td = d.today || {};
+      $('tr-out').innerHTML =
+        '<div class="stat-grid">' +
+        '<div class="stat"><span class="small muted">Page views (selected range)</span><strong>' + (t.page_views || 0) + '</strong></div>' +
+        '<div class="stat"><span class="small muted">Visitors (selected range)</span><strong>' + (t.visitors || 0) + '</strong></div>' +
+        '<div class="stat"><span class="small muted">Page views today</span><strong>' + (td.page_views || 0) + '</strong></div>' +
+        '<div class="stat"><span class="small muted">Visitors today</span><strong>' + (td.visitors || 0) + '</strong></div>' +
+        '</div>' +
+        '<h4 class="mt">Pages</h4>' + table(['Page', 'Views', 'Visitors'], d.pages || [], (x) => '<tr><td>' + esc(x.path) + '</td><td>' + x.views + '</td><td>' + x.visitors + '</td></tr>') +
+        '<h4 class="mt">Where traffic comes from</h4>' + table(['Source', 'Views', 'Visitors'], d.sources || [], (x) => '<tr><td>' + esc(x.source) + '</td><td>' + x.views + '</td><td>' + x.visitors + '</td></tr>');
+    }
+    $('tr-run').addEventListener('click', run);
     run();
   };
 

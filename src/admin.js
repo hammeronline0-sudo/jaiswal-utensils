@@ -75,7 +75,7 @@ function currentAdmin(req, res, create = false) {
 
 const ROLE_PERMS = {
   owner: ['*'],
-  manager: ['dashboard', 'notifications', 'orders', 'requests', 'payments', 'customers', 'products', 'inventory', 'offers', 'activity', 'reviews', 'feedback', 'support', 'reports', 'settings', 'templates', 'upload', 'packing'],
+  manager: ['dashboard', 'traffic', 'notifications', 'orders', 'requests', 'payments', 'customers', 'products', 'inventory', 'offers', 'activity', 'reviews', 'feedback', 'support', 'reports', 'settings', 'templates', 'upload', 'packing'],
   staff: ['dashboard', 'notifications', 'orders', 'packing', 'requests_view', 'products_view', 'inventory_view', 'upload'],
 };
 
@@ -249,6 +249,7 @@ adminRouter.get('/summary', requirePerm('dashboard'), (req, res) => {
   const paid = one(`SELECT COALESCE(SUM(total),0) AS s FROM orders WHERE payment_status = 'paid' AND status != 'cancelled'${range.sql}`, ...range.params).s;
   const refunds = one("SELECT COALESCE(SUM(refund_amount),0) AS s FROM requests WHERE refund_status = 'refunded'" + (range.from ? ' AND date(created_at) >= date(?)' : '') + (range.to ? ' AND date(created_at) <= date(?)' : ''), ...(range.from ? [range.from] : []), ...(range.to ? [range.to] : [])).s;
   const today = one("SELECT COUNT(*) AS c, COALESCE(SUM(total),0) AS s FROM orders WHERE date(created_at) = date('now') AND status != 'cancelled'");
+  const trafficToday = one("SELECT COUNT(*) AS page_views, COUNT(DISTINCT visitor_id) AS visitors FROM page_views WHERE date(created_at) = date('now')");
   const lowStock = db.prepare('SELECT v.id, v.label, v.stock, v.low_stock_limit, p.name, p.id AS product_id FROM variants v JOIN products p ON p.id = v.product_id WHERE p.archived = 0 AND v.active = 1 AND v.stock IS NOT NULL AND v.stock <= v.low_stock_limit ORDER BY v.stock').all();
   const topViewed = db.prepare("SELECT p.id, p.name, COUNT(*) AS views FROM activity a JOIN products p ON p.id = a.product_id WHERE a.type = 'product_view' GROUP BY p.id ORDER BY views DESC LIMIT 5").all();
   const topSearches = db.prepare("SELECT query, COUNT(*) AS c FROM activity WHERE type = 'search' AND query IS NOT NULL AND query != '' GROUP BY query ORDER BY c DESC LIMIT 5").all();
@@ -256,6 +257,7 @@ adminRouter.get('/summary', requirePerm('dashboard'), (req, res) => {
     statusCounts,
     sales: { orders: salesRange.orders, gross: salesRange.gross, discounts: salesRange.discounts, collected: paid, refunds, net: paid - refunds },
     today,
+    trafficToday,
     pendingPay: one("SELECT COUNT(*) AS c FROM orders WHERE payment_status = 'pending'").c,
     codOrders: one("SELECT COUNT(*) AS c FROM orders WHERE payment_method = 'cod'").c,
     codDue: one("SELECT COALESCE(SUM(total),0) AS s FROM orders WHERE payment_status = 'cod' AND status NOT IN ('delivered','cancelled')").s,
@@ -614,6 +616,22 @@ adminRouter.get('/payments', requirePerm('payments'), (req, res) => {
   sql += ' ORDER BY id DESC LIMIT 300';
   const rows = db.prepare(sql).all(...params);
   res.json(rows.map((o) => ({ ...o, payment_label: paymentLabel(o) })));
+});
+
+// ---------- website traffic ----------
+adminRouter.get('/traffic', requirePerm('traffic'), (req, res) => {
+  const from = String(req.query.from || '').slice(0, 10);
+  const to = String(req.query.to || '').slice(0, 10);
+  let clause = '';
+  const params = [];
+  if (/^\d{4}-\d{2}-\d{2}$/.test(from)) { clause += ' AND date(created_at) >= date(?)'; params.push(from); }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(to)) { clause += ' AND date(created_at) <= date(?)'; params.push(to); }
+  const where = clause ? 'WHERE 1=1' + clause : '';
+  const totals = db.prepare(`SELECT COUNT(*) AS page_views, COUNT(DISTINCT visitor_id) AS visitors FROM page_views ${where}`).get(...params);
+  const today = db.prepare("SELECT COUNT(*) AS page_views, COUNT(DISTINCT visitor_id) AS visitors FROM page_views WHERE date(created_at) = date('now')").get();
+  const pages = db.prepare(`SELECT path, COUNT(*) AS views, COUNT(DISTINCT visitor_id) AS visitors FROM page_views ${where} GROUP BY path ORDER BY views DESC LIMIT 25`).all(...params);
+  const sources = db.prepare(`SELECT source, COUNT(*) AS views, COUNT(DISTINCT visitor_id) AS visitors FROM page_views ${where} GROUP BY source ORDER BY views DESC LIMIT 25`).all(...params);
+  res.json({ totals, today, pages, sources });
 });
 
 // ---------- reports & exports ----------

@@ -167,6 +167,15 @@ CREATE TABLE IF NOT EXISTS activity (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS page_views (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  visitor_id TEXT,
+  path TEXT NOT NULL,
+  referrer TEXT,
+  source TEXT NOT NULL DEFAULT 'Direct',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS notifications (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   channel TEXT NOT NULL,
@@ -340,6 +349,8 @@ CREATE TABLE IF NOT EXISTS customer_notes (
 
 CREATE INDEX IF NOT EXISTS idx_orders_phone ON orders(phone);
 CREATE INDEX IF NOT EXISTS idx_activity_created ON activity(created_at);
+CREATE INDEX IF NOT EXISTS idx_page_views_created ON page_views(created_at);
+CREATE INDEX IF NOT EXISTS idx_page_views_visitor ON page_views(visitor_id);
 CREATE INDEX IF NOT EXISTS idx_notifications_order ON notifications(order_id);
 CREATE INDEX IF NOT EXISTS idx_requests_order ON requests(order_id);
 CREATE INDEX IF NOT EXISTS idx_reviews_product ON reviews(product_id);

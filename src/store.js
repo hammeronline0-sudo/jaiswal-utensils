@@ -84,7 +84,7 @@ const DEFAULT_SETTINGS = {
   business_hours: '',
   announcement: '',
   delivery_fee: '50',
-  free_delivery_threshold: '',
+  free_delivery_threshold: '999',
   cod_limit: '',
   cancellation_window: 'Orders can be cancelled before they are packed.',
   return_policy:

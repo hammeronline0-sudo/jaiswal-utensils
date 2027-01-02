@@ -736,6 +736,45 @@ app.get('/api/products/:id', (req, res) => {
   res.json(out);
 });
 
+// ---------- traffic (first-party page views) ----------
+function trafficSource(referrer) {
+  const ref = String(referrer || '').trim();
+  if (!ref) return 'Direct';
+  let host = '';
+  try {
+    host = new URL(ref).hostname.toLowerCase().replace(/^www\./, '');
+  } catch {
+    return 'Direct';
+  }
+  if (!host || host === 'jaiswalutensils.store') return 'Direct';
+  if (/(^|\.)instagram\.com$/.test(host)) return 'Instagram';
+  if (/(^|\.)(facebook\.com|fb\.com|fb\.me)$/.test(host)) return 'Facebook';
+  if (/(^|\.)(youtube\.com|youtu\.be)$/.test(host)) return 'YouTube';
+  if (/(^|\.)google\.[a-z.]+$/.test(host)) return 'Google';
+  if (/(^|\.)(whatsapp\.com|wa\.me)$/.test(host)) return 'WhatsApp';
+  return host;
+}
+
+app.use('/api/track', rateLimitMiddleware((req) => 'track:' + ipOf(req), 120, 60 * 1000));
+
+app.post('/api/track', (req, res) => {
+  try {
+    const pagePath = String(req.body?.path || '/').slice(0, 200) || '/';
+    const referrer = String(req.body?.referrer || '').slice(0, 500);
+    const visitor = String(req.body?.visitor || '').slice(0, 64) || null;
+    db.prepare('INSERT INTO page_views (visitor_id, path, referrer, source, created_at) VALUES (?, ?, ?, ?, ?)').run(
+      visitor,
+      pagePath,
+      referrer || null,
+      trafficSource(referrer),
+      nowIso()
+    );
+  } catch {
+    /* tracking must never break a page */
+  }
+  res.status(204).end();
+});
+
 // ---------- cart ----------
 app.get('/api/cart', (req, res) => {
   res.json(getCart(ownerKey(req, res)));

@@ -21,7 +21,7 @@ services:
       - key: ADMIN_PASSWORD
         sync: false
       - key: COD_LIMIT
-        value: "1000"
+        value: "1500"
     disk:
       name: data
       mountPath: /var/data

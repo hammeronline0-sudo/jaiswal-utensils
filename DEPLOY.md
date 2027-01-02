@@ -15,7 +15,7 @@ Last update: 2026-12-29
 
 ### Variables
 ```
-COD_LIMIT="1000"
+COD_LIMIT="1500"
 DB_PATH="/var/data/shop.db"
 UPLOAD_DIR="/var/data/uploads"
 HOST="0.0.0.0"
