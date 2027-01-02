@@ -341,7 +341,7 @@ function getCart(ownerKeyValue) {
     subtotal,
     mrp_total: mrpTotal,
     savings: Math.max(0, mrpTotal - subtotal),
-    coupon: cp.coupon && !cp.error ? { code: cp.coupon.code, type: cp.coupon.type, value: cp.coupon.value } : null,
+    coupon: cp.coupon && !cp.error ? { code: cp.coupon.code, type: cp.coupon.type, value: cp.coupon.value, online_only: !!cp.coupon.online_only } : null,
     coupon_error: cp.error,
     discount,
     delivery,
@@ -862,7 +862,7 @@ app.get('/api/coupons/available', (req, res) => {
   const now = nowIso();
   const rows = db
     .prepare(
-      "SELECT code, type, value, min_order, scope, expires_at, starts_at, usage_limit, used_count FROM coupons WHERE active = 1 AND show_on_site = 1"
+      "SELECT code, type, value, min_order, scope, expires_at, starts_at, usage_limit, used_count, online_only FROM coupons WHERE active = 1 AND show_on_site = 1"
     )
     .all();
   const out = rows.filter((c) => {
@@ -1050,6 +1050,9 @@ app.post('/api/checkout', async (req, res) => {
 
   const customer = getCustomer(req);
   if (method === 'cod') {
+    if (cart.coupon && cart.coupon.online_only) {
+      return res.status(400).json({ error: `Coupon ${cart.coupon.code} is only for online payment. Please pay online or remove the coupon.` });
+    }
     if (!cart.cod.eligible) {
       return res.status(400).json({ error: cart.cod.reason || 'Cash on Delivery is not available for this order.' });
     }

@@ -409,6 +409,7 @@ for (const [c, d] of [
   ['usage_limit', 'INTEGER'],
   ['used_count', 'INTEGER NOT NULL DEFAULT 0'],
   ['show_on_site', 'INTEGER NOT NULL DEFAULT 0'],
+  ['online_only', 'INTEGER NOT NULL DEFAULT 0'],
 ]) addColumn('coupons', c, d);
 addColumn('activity', 'order_id', 'INTEGER');
 addColumn('sessions', 'admin_user_id', 'INTEGER');
@@ -486,11 +487,22 @@ try {
   }
 } catch (e) { console.error('launch update:', e?.message); }
 
-// First-order coupon for new customers. Safe to run on every start; ignores duplicates.
+// Launch coupon (Jan 2027): Rs 20 off when the customer pays online.
+// The old FIRST100 3% coupon is turned off. Safe to run on every start.
 try {
-  db.prepare("INSERT OR IGNORE INTO coupons (code, type, value, min_order, scope, active, show_on_site) VALUES ('FIRST100', 'percent', 3, 0, 'all', 1, 1)").run();
-  db.prepare("UPDATE coupons SET show_on_site = 1 WHERE code = 'FIRST100'").run();
-} catch (e) {}
+  db.prepare("UPDATE coupons SET active = 0, show_on_site = 0 WHERE code = 'FIRST100'").run();
+  db.prepare("INSERT OR IGNORE INTO coupons (code, type, value, min_order, scope, active, show_on_site, online_only) VALUES ('NAMASTE20', 'flat', 20, 0, 'all', 1, 1, 1)").run();
+  db.prepare("UPDATE coupons SET active = 1, show_on_site = 1, online_only = 1 WHERE code = 'NAMASTE20'").run();
+} catch (e) { console.error('coupon seed:', e?.message); }
+
+// One-time coupon update (Jan 2027) for existing databases: turn off FIRST100, add NAMASTE20.
+try {
+  const done = db.prepare("SELECT value FROM settings WHERE key = 'launch_coupon_2027_02'").get();
+  if (!done) {
+    db.prepare("UPDATE coupons SET active = 0, show_on_site = 0 WHERE code = 'FIRST100'").run();
+    db.prepare("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('launch_coupon_2027_02', '1', datetime('now'))").run();
+  }
+} catch (e) { console.error('coupon update:', e?.message); }
 
 // Seed a small set of realistic approved reviews for the main product, only once.
 try {

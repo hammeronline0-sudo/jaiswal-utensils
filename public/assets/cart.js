@@ -67,7 +67,9 @@
 
     $("coupon-applied").hidden = !cart.coupon;
     if (cart.coupon) {
-      $("coupon-applied").innerHTML = 'Coupon <strong>' + JU.escapeHtml(cart.coupon.code) + '</strong> applied. <button type="button" class="remove-btn" id="remove-coupon">Remove coupon</button>';
+      $("coupon-applied").innerHTML = 'Coupon <strong>' + JU.escapeHtml(cart.coupon.code) + '</strong> applied' +
+        (cart.coupon.online_only ? ' <span class="small">(online payment only)</span>' : '') +
+        '. <button type="button" class="remove-btn" id="remove-coupon">Remove coupon</button>';
       $("remove-coupon").addEventListener("click", async function () {
         try {
           cart = await JU.api("/api/cart/coupon", { method: "DELETE" });
@@ -158,6 +160,7 @@
       box.innerHTML = '<h4 class="small" style="margin:8px 0 4px">Available coupons</h4>' +
         list.map(function (c) {
           var label = c.type === 'percent' ? c.value + '% off' : JU.money(c.value) + ' off';
+          if (c.online_only) label += ' · online payment only';
           var min = c.min_order ? ' (min order ' + JU.money(c.min_order) + ')' : '';
           return '<div class="coupon-chip" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px dashed #14b8a6;border-radius:8px;margin:6px 0;background:#f0fdfa">' +
             '<div><strong>' + JU.escapeHtml(c.code) + '</strong> <span class="small muted">' + label + min + '</span></div>' +

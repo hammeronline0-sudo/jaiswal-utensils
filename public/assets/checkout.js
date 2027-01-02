@@ -8,13 +8,16 @@
 
   function renderPayOptions() {
     var options = [];
+    var onlineOnlyCoupon = cart.coupon && cart.coupon.online_only;
     options.push({
       value: "cod",
       title: "Cash on Delivery",
-      desc: cart.cod.eligible
+      desc: onlineOnlyCoupon
+        ? "Not available with coupon " + cart.coupon.code + ". Pay online to get the discount."
+        : cart.cod.eligible
         ? "Pay " + JU.money(cart.total) + " in cash when the order reaches you."
         : cart.cod.reason || "Not available for this order.",
-      disabled: !cart.cod.eligible,
+      disabled: onlineOnlyCoupon || !cart.cod.eligible,
     });
     if (cfg.online.razorpay) {
       options.push({
