@@ -12,7 +12,7 @@
     var p = product;
     var v = selectedVariant();
     var off = v.mrp > v.price ? Math.round(((v.mrp - v.price) / v.mrp) * 100) : 0;
-    var stockText = v.stock === null ? "" : v.stock > 0 ? v.stock + " left in stock" : "Out of stock";
+    var stockText = v.stock === null ? "" : v.stock > 0 ? "Only " + v.stock + " pieces left" : "Out of stock";
     $("crumb").textContent = p.name;
     document.title = p.name + " | Jaiswal Utensils, Maharajganj";
 
@@ -54,6 +54,7 @@
       '<div class="price-row"><span class="price">' + JU.money(v.price) + '</span>' +
       (v.mrp > v.price ? '<span class="mrp">' + JU.money(v.mrp) + '</span><span class="off-badge">' + off + '% OFF</span>' : "") +
       "</div>" +
+      (v.stock !== null && v.stock > 0 ? '<p class="stock-alert">🔥 Hurry! Only ' + v.stock + ' pieces left</p>' : '') +
       '<p class="price-note">' +
       (v.mrp > v.price ? '<span class="save">You save ' + JU.money(v.mrp - v.price) + '.</span> ' : "") +
       JU.escapeHtml(v.label) + ". Home delivery charge: " + JU.money(p.delivery_charge) + "." +

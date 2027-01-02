@@ -103,6 +103,7 @@
           (off ? '<span class="off-badge">' + off + "% OFF</span>" : "") +
           "</div>" +
           (p.rating && p.rating.count ? '<span class="card-rating">★ ' + JU.escapeHtml(p.rating.average) + ' (' + p.rating.count + ')</span>' : '') +
+          (firstV && firstV.stock !== null && firstV.stock > 0 && firstV.stock <= 100 ? '<span class="card-stock">Only ' + firstV.stock + ' pieces left</span>' : '') +
           '<span class="card-cod">' + (inStock ? (p.cod_allowed ? "Cash on Delivery available" : "Online payment only") : "Out of stock") + "</span>" +
           (inStock && firstV ? '<button class="btn small quick-add-btn" type="button" data-quickadd="' + firstV.id + '" onclick="event.preventDefault();event.stopPropagation();">Add to cart</button>' : '') +
           "</div></a>"

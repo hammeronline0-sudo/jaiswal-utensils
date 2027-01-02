@@ -437,9 +437,9 @@ if (!seedCategory) {
   db.prepare('INSERT INTO variants (product_id, label, price, mrp, stock, active) VALUES (?, ?, ?, ?, ?, 1)').run(
     prod.lastInsertRowid,
     '500 ml',
-    700,
-    885,
-    null // stock is not tracked until the owner enters it in the admin panel
+    680,
+    730,
+    100
   );
 }
 
@@ -468,13 +468,23 @@ try {
       db.prepare('INSERT INTO variants (product_id, label, price, mrp, stock, active) VALUES (?, ?, ?, ?, ?, 1)').run(
         prod.lastInsertRowid,
         '1000 ml',
-        1000,
-        1200,
-        null // stock is not tracked until the owner enters it in the admin panel
+        980,
+        1050,
+        100
       );
     }
   }
 } catch (e) { console.error('1000ml seed:', e?.message); }
+
+// One-time launch update (Jan 2027): set advertised prices and stock on existing databases.
+try {
+  const done = db.prepare("SELECT value FROM settings WHERE key = 'launch_update_2027_01'").get();
+  if (!done) {
+    db.prepare("UPDATE variants SET price = 680, mrp = 730, stock = 100 WHERE id = (SELECT v.id FROM variants v JOIN products p ON p.id = v.product_id WHERE p.slug = 'milton-thermosteel-bottle-500-ml')").run();
+    db.prepare("UPDATE variants SET price = 980, mrp = 1050, stock = 100 WHERE id = (SELECT v.id FROM variants v JOIN products p ON p.id = v.product_id WHERE p.slug = 'milton-thermosteel-bottle-1000-ml')").run();
+    db.prepare("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('launch_update_2027_01', '1', datetime('now'))").run();
+  }
+} catch (e) { console.error('launch update:', e?.message); }
 
 // First-order coupon for new customers. Safe to run on every start; ignores duplicates.
 try {
